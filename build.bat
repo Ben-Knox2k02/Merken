@@ -177,5 +177,15 @@ if errorlevel 1 (
     exit /b 1
 )
 
+rem Windows loads these from the exe folder before PATH. Copy the copies
+rem this g++ just linked against so an older libstdc++-6.dll is not reused.
+for %%R in (libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll) do (
+    copy /Y "%MINGW%\bin\%%R" . >nul
+    if errorlevel 1 (
+        echo Could not copy %%R next to %OUT%. Close Merken.exe and run build.bat again.
+        exit /b 1
+    )
+)
+
 echo Build complete: %OUT%
 endlocal
