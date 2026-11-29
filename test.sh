@@ -34,4 +34,28 @@ echo "Linking..."
 g++ obj/main.o obj/google_calendar_service.o obj/google_pkce.o obj/google_client_config.o obj/google_auth_service.o obj/gemini_api_service.o $(find obj \( -name '*_tests.o' -o -name '*_usecase.o' \) | sort) -o "$OUT"
 
 echo "Running $OUT"
-"./$OUT"
+case "$(uname -s)" in
+	MINGW*|MSYS*|CYGWIN*)
+		# Windows loads DLLs from the exe directory before PATH. The repo root
+		# holds the app runtime, which is not the g++ that linked this binary.
+		runtime_dir="$(dirname "$(command -v g++)")"
+		run_dir="$(mktemp -d)"
+		trap 'rm -rf "$run_dir"' EXIT
+		if [[ -f "${OUT}.exe" ]]; then
+			cp "${OUT}.exe" "$run_dir/"
+			bin="${OUT}.exe"
+		else
+			cp "$OUT" "$run_dir/"
+			bin="$OUT"
+		fi
+		for dll in libstdc++-6.dll libgcc_s_seh-1.dll libwinpthread-1.dll; do
+			if [[ -f "$runtime_dir/$dll" ]]; then
+				cp "$runtime_dir/$dll" "$run_dir/"
+			fi
+		done
+		( cd "$run_dir" && "./$bin" )
+		;;
+	*)
+		"./$OUT"
+		;;
+esac
