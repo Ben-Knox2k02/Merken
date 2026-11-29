@@ -17,6 +17,40 @@
 #include "theme.h"
 #include "../../Application/UseCases/Profile/GetUserProfile/get_user_profile_usecase.h"
 #include <wx/statline.h>
+#ifdef __WXMSW__
+#include <wx/msw/wrapwin.h>
+#endif
+
+namespace {
+
+// The card list fills the page and is not in the same sizer as the overlay.
+// wx panels do not set WS_CLIPSIBLINGS, so that list paints over the overlay.
+void ClipToSiblings(wxWindow* window) {
+#ifdef __WXMSW__
+	if (window == nullptr || window->GetHWND() == nullptr) {
+		return;
+	}
+	const HWND hwnd = reinterpret_cast<HWND>(window->GetHWND());
+	const LONG_PTR style = ::GetWindowLongPtr(hwnd, GWL_STYLE);
+	if ((style & WS_CLIPSIBLINGS) != 0) {
+		return;
+	}
+	::SetWindowLongPtr(hwnd, GWL_STYLE, style | WS_CLIPSIBLINGS);
+	::SetWindowPos(
+		hwnd,
+		nullptr,
+		0,
+		0,
+		0,
+		0,
+		SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+	);
+#else
+	(void)window;
+#endif
+}
+
+}
 
 MainFrame::MainFrame(const wxString& title)
     : wxFrame(nullptr, wxID_ANY, title, wxDefaultPosition, wxDefaultSize, wxDEFAULT_FRAME_STYLE),
@@ -111,6 +145,7 @@ MainFrame::MainFrame(const wxString& title)
 	const int edge = this->FromDIP(Theme::Get().size.panelPad);
 	this->paneSplit = new wxStaticLine(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLI_VERTICAL);
 	this->todayEventsPanel = new TodayEventsPanel(this->contentPanel);
+	ClipToSiblings(this->todayEventsPanel);
 	this->rootSizer->Add(this->sidebarPanel, 25, wxEXPAND | wxTOP | wxBOTTOM | wxLEFT, edge);
 	this->rootSizer->Add(this->paneSplit, 0, wxEXPAND | wxTOP | wxBOTTOM, edge);
 	this->rootSizer->Add(this->contentPanel, 75, wxEXPAND | wxTOP | wxBOTTOM | wxRIGHT, edge);
@@ -310,6 +345,7 @@ void MainFrame::SetCurrentPanel(wxPanel* newPanel) {
 	this->contentPanel->SetSizer(NULL);
 	
 	this->currentPanel = newPanel;
+	ClipToSiblings(this->currentPanel);
 	this->currentPanel->SetBackgroundStyle(wxBG_STYLE_PAINT);
 	this->currentPanel->SetBackgroundColour(Theme::Get().color.window);
 	
@@ -695,6 +731,8 @@ void MainFrame::PlaceTodayOverlay(bool onCardPage) {
 	}
 
 	// Not in the sizer, so it covers the cards instead of narrowing them.
+	ClipToSiblings(this->currentPanel);
+	ClipToSiblings(this->todayEventsPanel);
 	this->todayEventsPanel->SetSize(
 		contentSize.GetWidth() - width,
 		0,
@@ -704,6 +742,8 @@ void MainFrame::PlaceTodayOverlay(bool onCardPage) {
 	this->todayEventsPanel->Show();
 	this->todayEventsPanel->Layout();
 	this->todayEventsPanel->Raise();
+	this->todayEventsPanel->FitVisibleCards();
+	this->todayEventsPanel->Refresh();
 }
 
 void MainFrame::OnWindowResized(wxSizeEvent& event) {				// WINDOW

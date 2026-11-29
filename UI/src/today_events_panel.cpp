@@ -415,6 +415,10 @@ void TodayEventsPanel::LoadToday() {
 	this->ShowFittingCards();
 }
 
+void TodayEventsPanel::FitVisibleCards() {
+	this->ShowFittingCards();
+}
+
 void TodayEventsPanel::ShowFittingCards() {
 	if (this->fitting || this->scroller == nullptr || this->listSizer == nullptr) {
 		return;
@@ -428,9 +432,13 @@ void TodayEventsPanel::ShowFittingCards() {
 
 	const int width = this->scroller->GetClientSize().GetWidth();
 	const int available = this->scroller->GetClientSize().GetHeight();
+	if (width <= 0 || available <= 0) {
+		this->fitting = false;
+		return;
+	}
 	const int gap = this->FromDIP(Theme::Get().space.lg);
 	int used = 0;
-	bool room = width > 0 && available > 0;
+	bool room = true;
 	for (wxWindow* row : this->rows) {
 		int height = row->GetBestSize().GetHeight();
 		if (auto* card = dynamic_cast<EventCard*>(row)) {

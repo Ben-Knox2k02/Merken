@@ -11,6 +11,7 @@ class TodayEventsPanel : public wxPanel {
 		explicit TodayEventsPanel(wxWindow* parent);
 
 		void LoadToday();
+		void FitVisibleCards();
 		void ApplyTheme();
 
 	private:
