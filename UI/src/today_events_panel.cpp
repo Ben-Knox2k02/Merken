@@ -479,6 +479,7 @@ void TodayEventsPanel::BindOpen(wxWindow* window, int calendarEventId) {
 
 void TodayEventsPanel::OpenEvent(int calendarEventId) {
 	if (auto* frame = dynamic_cast<MainFrame*>(wxGetTopLevelParent(this))) {
+		frame->todayEventsVisible = false;
 		frame->ShowCalendar(calendarEventId);
 	}
 }
