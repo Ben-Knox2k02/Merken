@@ -6,6 +6,7 @@
 #include <wx/fdrepdlg.h>
 
 class wxStaticLine;
+class TodayEventsPanel;
 
 #define NUM_SHORTCUTS 17
 
@@ -32,6 +33,8 @@ class MainFrame : public wxFrame {
 
 		wxPanel* sidebarPanel;
 		wxStaticLine* paneSplit;
+		TodayEventsPanel* todayEventsPanel;
+		bool todayEventsVisible;
 		wxPanel* contentPanel;		// HUSK TO HOLD currentPanel
 		wxPanel* currentPanel;
 		int selectedDeckId;
@@ -59,8 +62,9 @@ class MainFrame : public wxFrame {
 		void ShowCardList();
 		void ShowStudyDeck();
 		void ShowTodaysProgress();
-		void ShowCalendar();
+		void ShowCalendar(int calendarEventId = 0);
 		void ShowAiStudy();
+		void ToggleTodayEvents();
 
 		void SetCurrentPanel(wxPanel* newPanel);		// LAYOUT METHODS
 		void SetSidebarPanel(wxPanel* newPanel);
@@ -102,6 +106,7 @@ class MainFrame : public wxFrame {
 		void OnKeyEvent(wxKeyEvent& event);
 		
 		void ApplyPanelWidths();
+		void PlaceTodayOverlay(bool onCardPage);
 		void OnWindowResized(wxSizeEvent& event);		// WINDOW
 		void OnWindowClosed(wxCloseEvent& event);
 		void OnSysColourChanged(wxSysColourChangedEvent& event);

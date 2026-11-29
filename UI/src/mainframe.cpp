@@ -6,6 +6,7 @@
 #include <algorithm>
 #include "flash_card_list.h"
 #include "deck_panel_list.h"
+#include "today_events_panel.h"
 #include "study_panel.h"
 #include "calendar_panel.h"
 #include "ai_panel.h"
@@ -19,7 +20,7 @@
 
 MainFrame::MainFrame(const wxString& title)
     : wxFrame(nullptr, wxID_ANY, title, wxDefaultPosition, wxDefaultSize, wxDEFAULT_FRAME_STYLE),
-      app(wxGetApp()), currentPanel(nullptr), sidebarPanel(nullptr), paneSplit(nullptr), selectedDeckId(0), selectedCardCount(0), studying(false), findDialog(nullptr)
+      app(wxGetApp()), currentPanel(nullptr), sidebarPanel(nullptr), paneSplit(nullptr), todayEventsPanel(nullptr), todayEventsVisible(false), selectedDeckId(0), selectedCardCount(0), studying(false), findDialog(nullptr)
 {
 	std::cout << "[TRACE] Entering MainFrame constructor..." << std::endl;
 	//=========== INITIALIZE WIDGETS ===================================== INITIALIZE WIDGETS ================================
@@ -109,6 +110,7 @@ MainFrame::MainFrame(const wxString& title)
 
 	const int edge = this->FromDIP(Theme::Get().size.panelPad);
 	this->paneSplit = new wxStaticLine(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLI_VERTICAL);
+	this->todayEventsPanel = new TodayEventsPanel(this->contentPanel);
 	this->rootSizer->Add(this->sidebarPanel, 25, wxEXPAND | wxTOP | wxBOTTOM | wxLEFT, edge);
 	this->rootSizer->Add(this->paneSplit, 0, wxEXPAND | wxTOP | wxBOTTOM, edge);
 	this->rootSizer->Add(this->contentPanel, 75, wxEXPAND | wxTOP | wxBOTTOM | wxRIGHT, edge);
@@ -230,6 +232,9 @@ void MainFrame::ApplyTheme() {
 	if (auto* decks = dynamic_cast<DeckPanelList*>(this->sidebarPanel)) {
 		decks->ApplyTheme();
 	}
+	if (this->todayEventsPanel != nullptr) {
+		this->todayEventsPanel->ApplyTheme();
+	}
 	if (auto* cards = dynamic_cast<FlashCardList*>(this->currentPanel)) {
 		cards->ApplyTheme();
 	} else if (this->currentPanel != nullptr) {
@@ -251,6 +256,9 @@ void MainFrame::ShowCardList() {
 	if (auto* decks = dynamic_cast<DeckPanelList*>(this->sidebarPanel)) {
 		decks->RefreshGuide();
 	}
+	if (this->todayEventsVisible && this->todayEventsPanel != nullptr) {
+		this->todayEventsPanel->LoadToday();
+	}
 	this->SetCurrentPanel(new FlashCardList(this->contentPanel, this->selectedDeckId));
 	this->UpdateDeckMenus();
 }
@@ -268,8 +276,12 @@ void MainFrame::ShowTodaysProgress() {
 	this->SetCurrentPanel(new ProgressPanel(this->contentPanel));
 }
 
-void MainFrame::ShowCalendar() {
-	this->SetCurrentPanel(new CalendarPanel(this->contentPanel));
+void MainFrame::ShowCalendar(int calendarEventId) {
+	auto* panel = new CalendarPanel(this->contentPanel);
+	this->SetCurrentPanel(panel);
+	if (calendarEventId != 0) {
+		panel->SelectEvent(calendarEventId);
+	}
 }
 
 void MainFrame::ShowAiStudy() {
@@ -279,6 +291,14 @@ void MainFrame::ShowAiStudy() {
 	}
 	this->SetCurrentPanel(new AiStudyPanel(this->contentPanel, this->selectedDeckId));
 	this->SetStudying(true);
+}
+
+void MainFrame::ToggleTodayEvents() {
+	this->todayEventsVisible = !this->todayEventsVisible;
+	if (this->todayEventsVisible && this->todayEventsPanel != nullptr) {
+		this->todayEventsPanel->LoadToday();
+	}
+	this->ApplyPanelWidths();
 }
 
 void MainFrame::SetCurrentPanel(wxPanel* newPanel) {
@@ -624,6 +644,7 @@ void MainFrame::ApplyPanelWidths() {
 	if (!showDecks) {
 		const int contentWidth = clientWidth - edge * 2;
 		if (contentWidth <= 0) {
+			this->PlaceTodayOverlay(false);
 			return;
 		}
 		this->sidebarPanel->SetMinSize(wxSize(0, -1));
@@ -631,16 +652,19 @@ void MainFrame::ApplyPanelWidths() {
 		this->contentPanel->SetMinSize(wxSize(contentWidth, -1));
 		this->contentPanel->SetMaxSize(wxSize(contentWidth, -1));
 		this->Layout();
+		this->PlaceTodayOverlay(false);
 		return;
 	}
 
 	const int inner = clientWidth - edge - gap - edge;
 	if(inner <= 0) {
+		this->PlaceTodayOverlay(false);
 		return;
 	}
 	const int deckWidth = inner * 25 / 100;
 	const int cardWidth = inner - deckWidth;
 	if(deckWidth <= 0 || cardWidth <= 0) {
+		this->PlaceTodayOverlay(false);
 		return;
 	}
 	this->sidebarPanel->SetMinSize(wxSize(deckWidth, -1));
@@ -648,6 +672,38 @@ void MainFrame::ApplyPanelWidths() {
 	this->contentPanel->SetMinSize(wxSize(cardWidth, -1));
 	this->contentPanel->SetMaxSize(wxSize(cardWidth, -1));
 	this->Layout();
+	this->PlaceTodayOverlay(true);
+}
+
+void MainFrame::PlaceTodayOverlay(bool onCardPage) {
+	if (this->todayEventsPanel == nullptr || this->contentPanel == nullptr) {
+		return;
+	}
+	if (!onCardPage || !this->todayEventsVisible || this->sidebarPanel == nullptr) {
+		this->todayEventsPanel->Hide();
+		return;
+	}
+
+	const wxSize contentSize = this->contentPanel->GetClientSize();
+	int width = this->sidebarPanel->GetSize().GetWidth();
+	if (width > contentSize.GetWidth()) {
+		width = contentSize.GetWidth();
+	}
+	if (width <= 0 || contentSize.GetHeight() <= 0) {
+		this->todayEventsPanel->Hide();
+		return;
+	}
+
+	// Not in the sizer, so it covers the cards instead of narrowing them.
+	this->todayEventsPanel->SetSize(
+		contentSize.GetWidth() - width,
+		0,
+		width,
+		contentSize.GetHeight()
+	);
+	this->todayEventsPanel->Show();
+	this->todayEventsPanel->Layout();
+	this->todayEventsPanel->Raise();
 }
 
 void MainFrame::OnWindowResized(wxSizeEvent& event) {				// WINDOW

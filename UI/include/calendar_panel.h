@@ -56,6 +56,7 @@ class CalendarPanel : public wxPanel {
 		wxWindow* backButton;
 
 		void LoadEvents();
+		void SelectEvent(int calendarEventId);
 		void OnPaint(wxPaintEvent& event);
 		void OnBack(wxCommandEvent& event);
 		void OnPrevious(wxCommandEvent& event);

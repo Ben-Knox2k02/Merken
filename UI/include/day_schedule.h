@@ -13,6 +13,7 @@ class DaySchedule : public wxPanel {
 
 		void SetDay(const Date& date, const std::vector<EventResponse>& events);
 		int SelectedEventId() const;
+		void SelectEvent(int eventId);
 		void UseBackground(const wxColour& background);
 
 	private:

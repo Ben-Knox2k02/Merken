@@ -23,6 +23,7 @@ class FlashCardList : public wxPanel {
 		wxButton* addButton;
 		wxButton* studyButton;
 		wxButton* aiStudyButton;
+		wxButton* todayButton;
 
 		int deckId;
 
@@ -34,6 +35,7 @@ class FlashCardList : public wxPanel {
 		void OnAdd(wxCommandEvent& event);
 		void OnStudy(wxCommandEvent& event);
 		void OnAiStudy(wxCommandEvent& event);
+		void OnToday(wxCommandEvent& event);
 
 	private:
 		friend class CardCanvas;
@@ -129,6 +131,7 @@ class FlashCardList : public wxPanel {
 		void DeleteCard(int cardId);
 		const CardItem* FindItem(int cardId) const;
 		void UpdateDeckHeader();
+		void UpdateTodayButton();
 		void UpdateStudyButtons();
 		void ShowEmptyState(bool empty);
 		void WrapHeader();

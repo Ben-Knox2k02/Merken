@@ -405,6 +405,14 @@ void CalendarPanel::LoadEvents() {
 	this->ShowDay(useCase.ExecuteForDate(this->monthGrid->GetDate()));
 }
 
+void CalendarPanel::SelectEvent(int calendarEventId) {
+	if (calendarEventId == 0 || this->daySchedule == nullptr) {
+		return;
+	}
+	this->daySchedule->SelectEvent(calendarEventId);
+	this->UpdateActionButtons();
+}
+
 void CalendarPanel::ShowDay(const GetEventsResponse& response) {
 	this->dayEvents = response.events;
 	this->daySchedule->SetDay(this->monthGrid->GetDate(), this->dayEvents);

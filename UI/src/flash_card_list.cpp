@@ -13,6 +13,8 @@
 #include "../../Application/UseCases/Deck/UpdateCard/update_card_usecase.h"
 #include "../../Application/UseCases/Deck/DeleteCard/delete_card_usecase.h"
 #include "../../Application/UseCases/Profile/GetUserProfile/get_user_profile_usecase.h"
+#include "../../Application/UseCases/Calendar/GetEvents/get_events_usecase.h"
+#include <optional>
 #include <wx/renderer.h>
 #include <wx/statline.h>
 #include <wx/tokenzr.h>
@@ -403,9 +405,12 @@ FlashCardList::FlashCardList(wxWindow* parent, int deckId)
 	this->addButton->SetMinSize(sharedSize);
 	this->studyButton->SetMinSize(sharedSize);
 	this->aiStudyButton->SetMinSize(sharedSize);
+	this->todayButton = new wxButton(this, wxID_ANY, "Today's Events");
+	ApplyButtonPadding(this->todayButton);
 	this->headerButtonSizer->Add(this->addButton, 0, wxRIGHT | wxALIGN_BOTTOM, this->FromDIP(Theme::Get().space.xs));
 	this->headerButtonSizer->Add(this->studyButton, 0, wxRIGHT | wxALIGN_BOTTOM, this->FromDIP(Theme::Get().space.xs));
-	this->headerButtonSizer->Add(this->aiStudyButton, 0);
+	this->headerButtonSizer->Add(this->aiStudyButton, 0, wxRIGHT | wxALIGN_BOTTOM, this->FromDIP(Theme::Get().space.xs));
+	this->headerButtonSizer->Add(this->todayButton, 0, wxALIGN_BOTTOM);
 
 	wxBoxSizer* headerRow = new wxBoxSizer(wxHORIZONTAL);
 	headerRow->Add(this->header, 1, wxEXPAND | wxRIGHT, this->FromDIP(Theme::Get().space.md));
@@ -448,6 +453,7 @@ FlashCardList::FlashCardList(wxWindow* parent, int deckId)
 	this->addButton->Bind(wxEVT_BUTTON, &FlashCardList::OnAdd, this);
 	this->studyButton->Bind(wxEVT_BUTTON, &FlashCardList::OnStudy, this);
 	this->aiStudyButton->Bind(wxEVT_BUTTON, &FlashCardList::OnAiStudy, this);
+	this->todayButton->Bind(wxEVT_BUTTON, &FlashCardList::OnToday, this);
 	this->Bind(wxEVT_PAINT, &FlashCardList::OnPaint, this);
 	this->Bind(wxEVT_SIZE, &FlashCardList::OnSize, this);
 	this->Bind(wxEVT_ERASE_BACKGROUND, [](wxEraseEvent&) {});
@@ -508,6 +514,7 @@ void FlashCardList::LoadCards() {
 	this->contentHeight = 0;
 	this->metrics.ready = false;
 
+	this->UpdateTodayButton();
 	this->UpdateDeckHeader();
 
 	if (this->deckId != 0) {
@@ -1048,10 +1055,12 @@ void FlashCardList::RefreshGuide() {
 	if (!guiding) {
 		this->addButton->Enable(true);
 		this->UpdateStudyButtons();
+		this->todayButton->Enable(true);
 		GuideHighlight::SetBorder(this->addButton, false);
 		GuideHighlight::SetBorder(this->studyButton, false);
 		return;
 	}
+	this->todayButton->Enable(false);
 	this->addButton->Enable(addStep);
 	this->studyButton->Enable(studyStep);
 	this->aiStudyButton->Enable(false);
@@ -1300,5 +1309,33 @@ void FlashCardList::OnStudy(wxCommandEvent&) {
 void FlashCardList::OnAiStudy(wxCommandEvent&) {
 	if (auto* frame = dynamic_cast<MainFrame*>(wxGetTopLevelParent(this))) {
 		frame->ShowAiStudy();
+	}
+}
+
+void FlashCardList::UpdateTodayButton() {
+	if (this->todayButton == nullptr) {
+		return;
+	}
+	int count = 0;
+	const wxDateTime today = wxDateTime::Today();
+	const std::optional<Date> date = Date::Create(
+		today.GetYear(),
+		static_cast<int>(today.GetMonth()) + 1,
+		today.GetDay()
+	);
+	if (date.has_value()) {
+		auto useCase = wxGetApp().GetInjector().create<GetEventsUseCase>();
+		count = static_cast<int>(useCase.ExecuteForDate(*date).events.size());
+	}
+	this->todayButton->SetLabel(wxString::Format("Today's Events (%d)", count));
+	ApplyButtonPadding(this->todayButton);
+	if (this->headerButtonSizer != nullptr) {
+		this->headerButtonSizer->Layout();
+	}
+}
+
+void FlashCardList::OnToday(wxCommandEvent&) {
+	if (auto* frame = dynamic_cast<MainFrame*>(wxGetTopLevelParent(this))) {
+		frame->ToggleTodayEvents();
 	}
 }

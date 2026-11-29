@@ -1,8 +1,10 @@
 #include "day_schedule.h"
 #include "theme.h"
 #include <wx/dcbuffer.h>
+#include <wx/tokenzr.h>
 #include <algorithm>
 #include <cstdio>
+#include <vector>
 
 namespace {
 
@@ -51,10 +53,133 @@ struct TimedEvent {
 	int eventId = 0;
 	int start = 0;
 	int end = 0;
+	int visualEnd = 0;
 	wxString title;
+	wxString description;
+	wxString location;
+	wxString time;
 	int column = 0;
 	int columns = 1;
 };
+
+int EventSidePad(const wxWindow* window) {
+	return window->FromDIP(Theme::Get().space.xxl);
+}
+
+std::vector<wxString> WrapLines(wxDC& dc, const wxString& text, int width) {
+	std::vector<wxString> lines;
+	if (text.empty() || width < 1) {
+		return lines;
+	}
+	wxString normalized = text;
+	normalized.Replace("\r\n", "\n");
+	normalized.Replace("\r", "\n");
+	wxStringTokenizer paragraphs(normalized, "\n", wxTOKEN_RET_EMPTY);
+	while (paragraphs.HasMoreTokens()) {
+		const wxString paragraph = paragraphs.GetNextToken();
+		wxString line;
+		wxStringTokenizer words(paragraph, " \t");
+		bool anyWord = false;
+		while (words.HasMoreTokens()) {
+			const wxString word = words.GetNextToken();
+			if (word.empty()) {
+				continue;
+			}
+			anyWord = true;
+			const wxString trial = line.empty() ? word : line + " " + word;
+			if (!line.empty() && dc.GetTextExtent(trial).GetWidth() > width) {
+				lines.push_back(line);
+				line = word;
+			} else {
+				line = trial;
+			}
+		}
+		if (!line.empty()) {
+			lines.push_back(line);
+		} else if (!anyWord) {
+			lines.push_back(wxString());
+		}
+	}
+	return lines;
+}
+
+void DrawEventText(
+	wxDC& dc,
+	wxWindow* window,
+	const wxRect& rect,
+	const wxString& title,
+	const wxString& description,
+	const wxString& location,
+	const wxString& time
+) {
+	const Theme& theme = Theme::Get();
+	const int padX = window->FromDIP(theme.space.xl);
+	const int padY = window->FromDIP(theme.space.xs);
+	wxRect area = rect;
+	area.Deflate(padX, padY);
+	if (area.width < 1 || area.height < 1) {
+		return;
+	}
+	const int gap = window->FromDIP(theme.space.xxs);
+	const int bottom = area.y + area.height;
+	int y = area.y;
+	bool drew = false;
+	const wxFont body = window->GetFont();
+	wxFont detail = body;
+	detail.MakeSmaller();
+	dc.SetClippingRegion(area);
+
+	auto paint = [&](const wxString& text, const wxFont& font, const wxColour& colour) {
+		if (text.empty() || y >= bottom) {
+			return;
+		}
+		dc.SetFont(font);
+		const std::vector<wxString> lines = WrapLines(dc, text, area.width);
+		if (lines.empty()) {
+			return;
+		}
+		if (drew) {
+			y += gap;
+		}
+		dc.SetTextForeground(colour);
+		const int lineH = dc.GetCharHeight();
+		for (const wxString& line : lines) {
+			if (y + lineH > bottom) {
+				return;
+			}
+			dc.DrawText(line, area.x, y);
+			y += lineH;
+			drew = true;
+		}
+	};
+
+	paint(title, body, theme.color.label);
+	paint(description, body, theme.color.secondaryLabel);
+	if ((!time.empty() || !location.empty()) && y < bottom) {
+		dc.SetFont(detail);
+		const int lineH = dc.GetCharHeight();
+		if (drew) {
+			y += gap;
+		}
+		if (y + lineH <= bottom) {
+			dc.SetTextForeground(theme.color.secondaryLabel);
+			int x = area.x;
+			if (!time.empty()) {
+				dc.DrawText(time, x, y);
+				x += dc.GetTextExtent(time).GetWidth();
+			}
+			if (!location.empty()) {
+				if (!time.empty()) {
+					x += window->FromDIP(theme.space.sm);
+				}
+				dc.DrawText(location, x, y);
+			}
+		}
+	}
+	dc.DestroyClippingRegion();
+}
+
+void AssignColumns(std::vector<TimedEvent>& timed);
 
 std::vector<TimedEvent> LayoutTimed(const std::vector<EventResponse>& events) {
 	std::vector<TimedEvent> timed;
@@ -74,7 +199,17 @@ std::vector<TimedEvent> LayoutTimed(const std::vector<EventResponse>& events) {
 		item.eventId = event.calendarEventId;
 		item.start = start;
 		item.end = end;
+		item.visualEnd = end;
 		item.title = Utf8Text(event.title);
+		item.description = Utf8Text(event.description);
+		item.location = Utf8Text(event.location);
+		const wxString startLabel = ClockLabel(start);
+		int endMinutes = 0;
+		if (ParseClock(event.endTime, endMinutes) && endMinutes > start) {
+			item.time = startLabel + wxString(L" \u2013 ") + ClockLabel(endMinutes);
+		} else {
+			item.time = startLabel;
+		}
 		timed.push_back(item);
 	}
 	std::sort(timed.begin(), timed.end(), [](const TimedEvent& left, const TimedEvent& right) {
@@ -84,31 +219,39 @@ std::vector<TimedEvent> LayoutTimed(const std::vector<EventResponse>& events) {
 		return left.end > right.end;
 	});
 
+	AssignColumns(timed);
+	return timed;
+}
+
+// Earlier events take the left column. visualEnd includes the block's
+// minimum height, so a short event still claims the space it paints.
+void AssignColumns(std::vector<TimedEvent>& timed) {
 	std::vector<int> columnEnds;
 	for (TimedEvent& item : timed) {
+		const int end = item.visualEnd > item.start ? item.visualEnd : item.end;
 		size_t column = 0;
 		while (column < columnEnds.size() && columnEnds[column] > item.start) {
 			column += 1;
 		}
 		if (column == columnEnds.size()) {
-			columnEnds.push_back(item.end);
+			columnEnds.push_back(end);
 		} else {
-			columnEnds[column] = item.end;
+			columnEnds[column] = end;
 		}
 		item.column = static_cast<int>(column);
 	}
 
 	size_t clusterBegin = 0;
 	while (clusterBegin < timed.size()) {
-		int clusterEnd = timed[clusterBegin].end;
+		int clusterEnd = timed[clusterBegin].visualEnd;
 		int widest = timed[clusterBegin].column;
 		size_t clusterLast = clusterBegin;
 		for (size_t index = clusterBegin + 1; index < timed.size(); ++index) {
 			if (timed[index].start >= clusterEnd) {
 				break;
 			}
-			if (timed[index].end > clusterEnd) {
-				clusterEnd = timed[index].end;
+			if (timed[index].visualEnd > clusterEnd) {
+				clusterEnd = timed[index].visualEnd;
 			}
 			if (timed[index].column > widest) {
 				widest = timed[index].column;
@@ -120,7 +263,6 @@ std::vector<TimedEvent> LayoutTimed(const std::vector<EventResponse>& events) {
 		}
 		clusterBegin = clusterLast + 1;
 	}
-	return timed;
 }
 
 bool IsToday(const Date& date) {
@@ -157,11 +299,23 @@ class DaySchedule::AllDayBand : public wxPanel {
 				this->SetMinSize(wxSize(-1, 0));
 				return;
 			}
-			const int chip = this->FromDIP(28);
-			const int gap = this->FromDIP(4);
-			const int pad = this->FromDIP(8);
+			const int gap = this->StackGap();
+			const int outer = this->OuterPad();
+			int content = 0;
+			int seen = 0;
+			for (const EventResponse& event : this->owner->events) {
+				int ignored = 0;
+				if (ParseClock(event.startTime, ignored)) {
+					continue;
+				}
+				if (seen > 0) {
+					content += gap;
+				}
+				content += this->ChipHeightFor(event);
+				seen += 1;
+			}
 			this->Show();
-			this->SetMinSize(wxSize(-1, pad + count * chip + (count - 1) * gap + pad));
+			this->SetMinSize(wxSize(-1, outer + content + outer));
 		}
 
 	private:
@@ -178,14 +332,53 @@ class DaySchedule::AllDayBand : public wxPanel {
 			return count;
 		}
 
+		int StackGap() const {
+			return this->FromDIP(Theme::Get().space.sm);
+		}
+
+		int OuterPad() const {
+			return this->FromDIP(Theme::Get().space.xs);
+		}
+
+		int ChipHeightFor(const EventResponse& event) const {
+			const Theme& theme = Theme::Get();
+			const int padY = this->FromDIP(theme.space.xs);
+			const int gap = this->FromDIP(theme.space.xxs);
+			const int line = this->GetTextExtent("Ag").GetHeight();
+			int height = padY * 2 + line;
+			if (!event.description.empty()) {
+				height += gap + line;
+			}
+			height += gap + line;
+			const int floor = this->FromDIP(28);
+			if (height < floor) {
+				height = floor;
+			}
+			return height;
+		}
+
 		wxRect ChipRect(int index) const {
 			const int gutter = this->FromDIP(64);
-			const int chip = this->FromDIP(28);
-			const int gap = this->FromDIP(4);
-			const int pad = this->FromDIP(8);
-			const int x = gutter;
-			const int width = this->GetClientSize().GetWidth() - gutter - pad;
-			return wxRect(x, pad + index * (chip + gap), width < 1 ? 1 : width, chip);
+			const int side = EventSidePad(this);
+			const int gap = this->StackGap();
+			int y = this->OuterPad();
+			int seen = 0;
+			int height = this->FromDIP(28);
+			for (const EventResponse& event : this->owner->events) {
+				int ignored = 0;
+				if (ParseClock(event.startTime, ignored)) {
+					continue;
+				}
+				height = this->ChipHeightFor(event);
+				if (seen == index) {
+					break;
+				}
+				y += height + gap;
+				seen += 1;
+			}
+			const int x = gutter + side;
+			const int width = this->GetClientSize().GetWidth() - x - side;
+			return wxRect(x, y, width < 1 ? 1 : width, height);
 		}
 
 		void OnPaint(wxPaintEvent&) {
@@ -212,16 +405,15 @@ class DaySchedule::AllDayBand : public wxPanel {
 				dc.SetPen(wxPen(selected ? theme.color.accent : theme.color.border));
 				dc.SetBrush(wxBrush(theme.color.studyBack));
 				dc.DrawRoundedRectangle(rect, this->FromDIP(theme.radius.sm));
-				dc.SetTextForeground(theme.color.label);
-				const wxString title = Utf8Text(event.title);
-				dc.SetClippingRegion(rect.Deflate(this->FromDIP(8), 0));
-				const wxSize extent = dc.GetTextExtent(title);
-				dc.DrawText(
-					title,
-					rect.x + this->FromDIP(8),
-					rect.y + (rect.height - extent.GetHeight()) / 2
+				DrawEventText(
+					dc,
+					this,
+					rect,
+					Utf8Text(event.title),
+					Utf8Text(event.description),
+					Utf8Text(event.location),
+					"All day"
 				);
-				dc.DestroyClippingRegion();
 				index += 1;
 			}
 
@@ -276,9 +468,21 @@ class DaySchedule::HourGrid : public wxScrolledWindow {
 			this->Refresh();
 		}
 
+		void Reveal(int minutes) {
+			if (minutes < 0) {
+				minutes = 0;
+			}
+			this->revealMinute = minutes;
+			this->pendingReveal = true;
+			this->pendingScroll = false;
+			this->ApplyReveal();
+		}
+
 	private:
 		DaySchedule* owner;
 		bool pendingScroll = true;
+		bool pendingReveal = false;
+		int revealMinute = 0;
 
 		int HourHeight() const {
 			return this->FromDIP(64);
@@ -303,6 +507,10 @@ class DaySchedule::HourGrid : public wxScrolledWindow {
 				width = 1;
 			}
 			this->SetVirtualSize(width, height);
+			if (this->pendingReveal) {
+				this->ApplyReveal();
+				return;
+			}
 			if (!this->pendingScroll || this->GetClientSize().GetHeight() < 1) {
 				return;
 			}
@@ -331,20 +539,81 @@ class DaySchedule::HourGrid : public wxScrolledWindow {
 			this->pendingScroll = false;
 		}
 
+		void ApplyReveal() {
+			if (!this->pendingReveal || this->GetClientSize().GetHeight() < 1) {
+				return;
+			}
+			int y = this->YFor(this->revealMinute) - this->FromDIP(16);
+			if (y < 0) {
+				y = 0;
+			}
+			int unitX = 0;
+			int unitY = 0;
+			this->GetScrollPixelsPerUnit(&unitX, &unitY);
+			if (unitY < 1) {
+				unitY = 1;
+			}
+			this->Scroll(0, y / unitY);
+			this->pendingReveal = false;
+		}
+
+		std::vector<TimedEvent> Placed() const {
+			std::vector<TimedEvent> timed = LayoutTimed(this->owner->events);
+			const int hourHeight = this->HourHeight();
+			if (hourHeight < 1) {
+				return timed;
+			}
+			for (TimedEvent& item : timed) {
+				int minutes = (this->MinBlockHeight(item) * 60 + hourHeight - 1) / hourHeight;
+				if (minutes < 1) {
+					minutes = 1;
+				}
+				int visualEnd = item.start + minutes;
+				if (visualEnd < item.end) {
+					visualEnd = item.end;
+				}
+				if (visualEnd > 24 * 60) {
+					visualEnd = 24 * 60;
+				}
+				item.visualEnd = visualEnd;
+			}
+			AssignColumns(timed);
+			return timed;
+		}
+
+		int MinBlockHeight(const TimedEvent& item) const {
+			const Theme& theme = Theme::Get();
+			const int padY = this->FromDIP(theme.space.xs);
+			const int gap = this->FromDIP(theme.space.xxs);
+			const int line = this->GetTextExtent("Ag").GetHeight();
+			int height = padY * 2 + line;
+			if (!item.description.empty()) {
+				height += gap + line;
+			}
+			if (!item.time.empty() || !item.location.empty()) {
+				height += gap + line;
+			}
+			const int floor = this->FromDIP(36);
+			if (height < floor) {
+				height = floor;
+			}
+			return height;
+		}
+
 		wxRect BlockRect(const TimedEvent& item) const {
-			const int left = this->Gutter() + this->FromDIP(6);
-			const int rightPad = this->FromDIP(8);
-			int width = this->GetClientSize().GetWidth() - left - rightPad;
+			const int side = EventSidePad(this);
+			const int left = this->Gutter() + side;
+			int width = this->GetClientSize().GetWidth() - left - side;
 			if (width < 1) {
 				width = 1;
 			}
-			const int gap = this->FromDIP(4);
+			const int gap = this->FromDIP(Theme::Get().space.md);
 			const int columns = item.columns < 1 ? 1 : item.columns;
 			const int lane = (width - gap * (columns - 1)) / columns;
 			const int x = left + item.column * (lane + gap);
 			int top = this->YFor(item.start);
 			int bottom = this->YFor(item.end);
-			const int minHeight = this->FromDIP(36);
+			const int minHeight = this->MinBlockHeight(item);
 			if (bottom < top + minHeight) {
 				bottom = top + minHeight;
 			}
@@ -365,7 +634,6 @@ class DaySchedule::HourGrid : public wxScrolledWindow {
 
 			const Theme& theme = Theme::Get();
 			const int gutter = this->Gutter();
-			const int hourHeight = this->HourHeight();
 			const int width = this->GetVirtualSize().GetWidth();
 			dc.SetPen(theme.HairlinePen());
 			dc.SetFont(this->GetFont().Smaller());
@@ -383,32 +651,14 @@ class DaySchedule::HourGrid : public wxScrolledWindow {
 			dc.SetPen(theme.HairlinePen());
 			dc.DrawLine(gutter, this->YFor(0), gutter, this->YFor(24 * 60));
 
-			const std::vector<TimedEvent> timed = LayoutTimed(this->owner->events);
-			dc.SetFont(this->GetFont());
+			const std::vector<TimedEvent> timed = this->Placed();
 			for (const TimedEvent& item : timed) {
 				const wxRect rect = this->BlockRect(item);
 				const bool selected = item.eventId == this->owner->selectedId;
 				dc.SetPen(wxPen(selected ? theme.color.accent : theme.color.border));
 				dc.SetBrush(wxBrush(theme.color.studyBack));
 				dc.DrawRoundedRectangle(rect, this->FromDIP(theme.radius.sm));
-
-				const int inset = this->FromDIP(8);
-				wxRect textRect = rect;
-				textRect.Deflate(inset, this->FromDIP(4));
-				if (textRect.width < 1 || textRect.height < 1) {
-					continue;
-				}
-				dc.SetClippingRegion(textRect);
-				dc.SetTextForeground(theme.color.label);
-				dc.DrawText(item.title, textRect.x, textRect.y);
-				const int titleHeight = dc.GetCharHeight();
-				if (textRect.height > titleHeight + this->FromDIP(2)) {
-					dc.SetFont(this->GetFont().Smaller());
-					dc.SetTextForeground(theme.color.secondaryLabel);
-					dc.DrawText(ClockLabel(item.start), textRect.x, textRect.y + titleHeight);
-					dc.SetFont(this->GetFont());
-				}
-				dc.DestroyClippingRegion();
+				DrawEventText(dc, this, rect, item.title, item.description, item.location, item.time);
 			}
 
 			if (IsToday(this->owner->day)) {
@@ -432,7 +682,7 @@ class DaySchedule::HourGrid : public wxScrolledWindow {
 			int y = 0;
 			this->CalcUnscrolledPosition(event.GetX(), event.GetY(), &x, &y);
 			const wxPoint point(x, y);
-			const std::vector<TimedEvent> timed = LayoutTimed(this->owner->events);
+			const std::vector<TimedEvent> timed = this->Placed();
 			for (auto it = timed.rbegin(); it != timed.rend(); ++it) {
 				if (this->BlockRect(*it).Contains(point)) {
 					this->owner->Select(it->eventId);
@@ -477,6 +727,30 @@ void DaySchedule::SetDay(const Date& date, const std::vector<EventResponse>& eve
 
 int DaySchedule::SelectedEventId() const {
 	return this->selectedId;
+}
+
+void DaySchedule::SelectEvent(int eventId) {
+	int start = -1;
+	bool found = false;
+	for (const EventResponse& event : this->events) {
+		if (event.calendarEventId != eventId) {
+			continue;
+		}
+		found = true;
+		int minutes = 0;
+		if (ParseClock(event.startTime, minutes)) {
+			start = minutes;
+		}
+		break;
+	}
+	if (!found) {
+		return;
+	}
+	this->Select(eventId);
+	if (this->hourGrid != nullptr) {
+		this->hourGrid->Reveal(start);
+		this->hourGrid->SetFocus();
+	}
 }
 
 void DaySchedule::UseBackground(const wxColour& background) {
