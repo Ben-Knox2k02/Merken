@@ -16,31 +16,6 @@
 
 wxDECLARE_APP(App);
 
-namespace {
-
-wxString Utf8Text(const std::string& value) {
-	const wxString text = wxString::FromUTF8(value.c_str());
-	if (text.empty() && !value.empty()) {
-		return wxString::From8BitData(value.c_str());
-	}
-	return text;
-}
-
-wxString ReminderLabel(int minutes) {
-	switch (minutes) {
-		case 5: return "5 minutes";
-		case 10: return "10 minutes";
-		case 15: return "15 minutes";
-		case 30: return "30 minutes";
-		case 60: return "1 hour";
-		case 120: return "2 hours";
-		case 1440: return "1 day";
-		default: return wxString();
-	}
-}
-
-}
-
 MonthCalendar::MonthCalendar(wxWindow* parent)
 	: wxPanel(parent),
 	  visibleYear(1970),
@@ -379,20 +354,9 @@ CalendarPanel::CalendarPanel(wxWindow* parent) : wxPanel(parent) {
 	this->statusLabel->SetForegroundColour(theme.color.secondaryLabel);
 	this->statusLabel->Hide();
 
-	this->eventList = new wxListCtrl(
-		this->eventColumn,
-		wxID_ANY,
-		wxDefaultPosition,
-		wxDefaultSize,
-		wxLC_REPORT | wxLC_SINGLE_SEL
-	);
-	this->eventList->AppendColumn("Title", wxLIST_FORMAT_LEFT, this->FromDIP(180));
-	this->eventList->AppendColumn("Start", wxLIST_FORMAT_LEFT, this->FromDIP(80));
-	this->eventList->AppendColumn("End", wxLIST_FORMAT_LEFT, this->FromDIP(80));
-	this->eventList->AppendColumn("Location", wxLIST_FORMAT_LEFT, this->FromDIP(160));
-	this->eventList->AppendColumn("Description", wxLIST_FORMAT_LEFT, this->FromDIP(200));
-	this->eventList->AppendColumn("Reminder", wxLIST_FORMAT_LEFT, this->FromDIP(120));
-	this->eventList->SetMinSize(wxSize(-1, this->FromDIP(120)));
+	this->daySchedule = new DaySchedule(this->eventColumn);
+	this->daySchedule->UseBackground(background);
+	this->daySchedule->SetMinSize(wxSize(-1, this->FromDIP(120)));
 
 	wxBoxSizer* eventSizer = new wxBoxSizer(wxVERTICAL);
 	eventSizer->AddSpacer(pad);
@@ -400,7 +364,7 @@ CalendarPanel::CalendarPanel(wxWindow* parent) : wxPanel(parent) {
 	eventSizer->AddSpacer(this->FromDIP(theme.space.sm));
 	eventSizer->Add(new wxStaticLine(this->eventColumn, wxID_ANY), 0, wxEXPAND);
 	eventSizer->Add(this->statusLabel, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, pad);
-	eventSizer->Add(this->eventList, 1, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, pad);
+	eventSizer->Add(this->daySchedule, 1, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, pad);
 	this->eventColumn->SetSizer(eventSizer);
 
 	wxBoxSizer* columns = new wxBoxSizer(wxHORIZONTAL);
@@ -420,8 +384,7 @@ CalendarPanel::CalendarPanel(wxWindow* parent) : wxPanel(parent) {
 	this->editButton->Bind(wxEVT_BUTTON, &CalendarPanel::OnEdit, this);
 	this->deleteButton->Bind(wxEVT_BUTTON, &CalendarPanel::OnDelete, this);
 	this->backButton->Bind(wxEVT_BUTTON, &CalendarPanel::OnBack, this);
-	this->eventList->Bind(wxEVT_LIST_ITEM_SELECTED, &CalendarPanel::OnSelectionChanged, this);
-	this->eventList->Bind(wxEVT_LIST_ITEM_DESELECTED, &CalendarPanel::OnSelectionChanged, this);
+	this->daySchedule->Bind(wxEVT_BUTTON, &CalendarPanel::OnSelectionChanged, this);
 
 	this->SyncMonthLabel();
 	wxGetApp().GetInjector().create<ImportGoogleEventsUseCase>().Execute();
@@ -444,24 +407,7 @@ void CalendarPanel::LoadEvents() {
 
 void CalendarPanel::ShowDay(const GetEventsResponse& response) {
 	this->dayEvents = response.events;
-	this->eventList->DeleteAllItems();
-	for (const EventResponse& event : this->dayEvents) {
-		const long index = this->eventList->InsertItem(
-			this->eventList->GetItemCount(),
-			Utf8Text(event.title)
-		);
-		this->eventList->SetItem(index, 1, Utf8Text(event.startTime));
-		this->eventList->SetItem(index, 2, Utf8Text(event.endTime));
-		this->eventList->SetItem(index, 3, Utf8Text(event.location));
-		this->eventList->SetItem(index, 4, Utf8Text(event.description));
-		this->eventList->SetItem(index, 5, ReminderLabel(event.reminderMinutes));
-		this->eventList->SetItemData(index, event.calendarEventId);
-	}
-	if (this->dayEvents.empty()) {
-		const long index = this->eventList->InsertItem(0, "No events.");
-		this->eventList->SetItemTextColour(index, wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
-		this->eventList->SetItemData(index, 0);
-	}
+	this->daySchedule->SetDay(this->monthGrid->GetDate(), this->dayEvents);
 
 	wxString status;
 	if (this->dayEvents.size() == 1) {
@@ -486,11 +432,10 @@ void CalendarPanel::UpdateActionButtons() {
 }
 
 int CalendarPanel::SelectedEventId() const {
-	const long index = this->eventList->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-	if (index < 0) {
+	if (this->daySchedule == nullptr) {
 		return 0;
 	}
-	return static_cast<int>(this->eventList->GetItemData(index));
+	return this->daySchedule->SelectedEventId();
 }
 
 const EventResponse* CalendarPanel::SelectedEvent() const {
@@ -548,12 +493,6 @@ void CalendarPanel::ApplyColumnWidths() {
 	}
 	this->monthGrid->SetMinSize(wxSize(gridWidth, this->FromDIP(22) + cell * 6));
 	this->monthGrid->SetMaxSize(wxSize(gridWidth, this->FromDIP(22) + cell * 6));
-	const int listInset = this->FromDIP(Theme::Get().size.panelPad);
-	int listWidth = eventWidth - listInset * 2;
-	if (listWidth < 1) {
-		listWidth = eventWidth;
-	}
-	this->eventList->SetMinSize(wxSize(listWidth, this->FromDIP(120)));
 	this->Layout();
 	this->monthGrid->Refresh();
 }
@@ -568,6 +507,9 @@ void CalendarPanel::OnPaint(wxPaintEvent&) {
 	if (this->calendarColumn != nullptr && this->calendarColumn->GetBackgroundColour() != background) {
 		this->calendarColumn->SetBackgroundColour(background);
 		this->eventColumn->SetBackgroundColour(background);
+		if (this->daySchedule != nullptr) {
+			this->daySchedule->UseBackground(background);
+		}
 	}
 	wxAutoBufferedPaintDC dc(this);
 	dc.SetBackground(wxBrush(background));
@@ -705,6 +647,6 @@ void CalendarPanel::OnDelete(wxCommandEvent&) {
 	this->LoadEvents();
 }
 
-void CalendarPanel::OnSelectionChanged(wxListEvent&) {
+void CalendarPanel::OnSelectionChanged(wxCommandEvent&) {
 	this->UpdateActionButtons();
 }
