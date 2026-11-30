@@ -34,7 +34,13 @@ compile_cpp Infrastructure/GeminiApi/gemini_api_service.cpp
 compile_cpp Infrastructure/GrokApi/grok_api_service.cpp
 
 echo "Linking..."
-g++ obj/main.o obj/google_calendar_service.o obj/google_pkce.o obj/google_client_config.o obj/google_auth_service.o obj/winsock_loopback_receiver.o obj/windows_browser_launcher.o obj/gemini_api_service.o obj/grok_api_service.o $(find obj \( -name '*_tests.o' -o -name '*_usecase.o' \) | sort) -o "$OUT"
+win_libs=""
+case "$(uname -s)" in
+	MINGW*|MSYS*|CYGWIN*)
+		win_libs="-lws2_32 -lole32"
+		;;
+esac
+g++ obj/main.o obj/google_calendar_service.o obj/google_pkce.o obj/google_client_config.o obj/google_auth_service.o obj/winsock_loopback_receiver.o obj/windows_browser_launcher.o obj/gemini_api_service.o obj/grok_api_service.o $(find obj \( -name '*_tests.o' -o -name '*_usecase.o' \) | sort) $win_libs -o "$OUT"
 
 echo "Running $OUT"
 case "$(uname -s)" in
