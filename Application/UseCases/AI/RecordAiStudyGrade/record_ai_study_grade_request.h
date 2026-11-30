@@ -2,7 +2,8 @@
 #define RECORD_AI_STUDY_GRADE_REQUEST_H
 
 struct RecordAiStudyGradeRequest {
-	bool gotIt;
+	int deckId = 0;
+	bool gotIt = false;
 };
 
 #endif

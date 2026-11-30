@@ -12,6 +12,7 @@ TEST_CASE("RecordAiStudyGradeUseCase records got-it and missed-it on the cache")
 	RecordAiStudyGradeUseCase useCase(cache);
 
 	RecordAiStudyGradeRequest gotIt;
+	gotIt.deckId = 1;
 	gotIt.gotIt = true;
 	RecordAiStudyGradeResponse first = useCase.Execute(gotIt);
 
@@ -20,10 +21,11 @@ TEST_CASE("RecordAiStudyGradeUseCase records got-it and missed-it on the cache")
 	CHECK(first.wrong == 0);
 	CHECK(first.percentage == doctest::Approx(1.0));
 	CHECK_FALSE(first.complete);
-	CHECK(cache.correct == 1);
-	CHECK(cache.wrong == 0);
+	CHECK(cache.GetCorrect(1) == 1);
+	CHECK(cache.GetWrong(1) == 0);
 
 	RecordAiStudyGradeRequest missed;
+	missed.deckId = 1;
 	missed.gotIt = false;
 	RecordAiStudyGradeResponse second = useCase.Execute(missed);
 
@@ -40,6 +42,7 @@ TEST_CASE("RecordAiStudyGradeUseCase fails when there is no sitting") {
 	RecordAiStudyGradeUseCase useCase(cache);
 
 	RecordAiStudyGradeRequest request;
+	request.deckId = 1;
 	request.gotIt = true;
 
 	RecordAiStudyGradeResponse response = useCase.Execute(request);
@@ -59,6 +62,7 @@ TEST_CASE("RecordAiStudyGradeUseCase fails after every question is graded") {
 	RecordAiStudyGradeUseCase useCase(cache);
 
 	RecordAiStudyGradeRequest request;
+	request.deckId = 1;
 	request.gotIt = true;
 	CHECK(useCase.Execute(request).complete);
 
@@ -67,5 +71,5 @@ TEST_CASE("RecordAiStudyGradeUseCase fails after every question is graded") {
 	CHECK(extra.correct == 1);
 	CHECK(extra.wrong == 0);
 	CHECK(extra.complete);
-	CHECK(cache.correct == 1);
+	CHECK(cache.GetCorrect(1) == 1);
 }

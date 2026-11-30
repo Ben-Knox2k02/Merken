@@ -54,9 +54,9 @@ TEST_CASE("GrokApiService returns the reply text and sends the prompt unchanged"
 	CHECK(http.LastHeaderValue("Authorization") == "Bearer key");
 	nlohmann::json body = nlohmann::json::parse(http.lastBody, nullptr, false);
 	REQUIRE(body.is_object());
-	CHECK(body["model"] == "grok-4.7");
+	CHECK(body["model"] == "grok-4.3");
 	CHECK(body["stream"] == false);
-	CHECK(body["reasoning_effort"] == "low");
+	CHECK(body["reasoning_effort"] == "none");
 }
 
 TEST_CASE("GrokApiService does not call Grok without a key or a prompt") {

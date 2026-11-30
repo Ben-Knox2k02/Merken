@@ -159,7 +159,16 @@ void AiStudyPanel::OnLoaded(const AiStudyResponse& response) {
 	}
 
 	this->questions = response.questions;
-	this->currentIndex = 0;
+	this->currentIndex = response.answered > 0 ? static_cast<size_t>(response.answered) : 0;
+	if (response.answered > 0) {
+		const double percentage = static_cast<double>(response.correct) / response.answered;
+		this->scoreLabel->SetLabel(wxString::Format(
+			"Correct: %d   Wrong: %d   %s",
+			response.correct,
+			response.wrong,
+			FormatPercent(percentage)
+		));
+	}
 	this->ShowCurrentQuestion();
 }
 
@@ -225,6 +234,7 @@ void AiStudyPanel::ShowSummary(const RecordAiStudyGradeResponse& lastGrade) {
 
 void AiStudyPanel::Grade(bool gotIt) {
 	RecordAiStudyGradeRequest request;
+	request.deckId = this->deckId;
 	request.gotIt = gotIt;
 
 	auto useCase = wxGetApp().GetInjector().create<RecordAiStudyGradeUseCase>();

@@ -3,7 +3,7 @@
 #include <iostream>
 
 static const std::string kChatCompletionsUrl = "https://api.x.ai/v1/chat/completions";
-static const std::string kModel = "grok-4.7";
+static const std::string kModel = "grok-4.3";
 
 static void LogGrokError(const std::string& operation, int statusCode, const std::string& detail) {
 	std::cerr << "[GrokApi] " << operation << " failed with status code " << statusCode << ": " << detail << std::endl;
@@ -57,7 +57,7 @@ std::string GrokApiService::GenerateResponse(const std::string& prompt, const st
 		nlohmann::json requestBody = {
 			{"model", kModel},
 			{"stream", false},
-			{"reasoning_effort", "low"},
+			{"reasoning_effort", "none"},
 			{"messages", nlohmann::json::array({
 				{
 					{"role", "user"},

@@ -9,6 +9,9 @@ struct AiStudyResponse {
 	bool success;
 	std::string deckName;
 	std::vector<AiQuestionResponse> questions;
+	int answered = 0;
+	int correct = 0;
+	int wrong = 0;
 };
 
 #endif

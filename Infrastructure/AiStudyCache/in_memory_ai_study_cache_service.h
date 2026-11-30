@@ -1,6 +1,7 @@
 #ifndef IN_MEMORY_AI_STUDY_CACHE_SERVICE_H
 #define IN_MEMORY_AI_STUDY_CACHE_SERVICE_H
 
+#include <map>
 #include <string>
 #include <vector>
 #include "../../Application/Services/ai_study_cache_service.h"
@@ -12,49 +13,95 @@ class InMemoryAiStudyCacheService : public IAiStudyCacheService {
 			const std::string& deckName,
 			const std::vector<AiQuestion>& questions
 		) override {
-			this->deckId = deckId;
-			this->deckName = deckName;
-			this->questions = questions;
-			this->correct = 0;
-			this->wrong = 0;
+			Sitting sitting;
+			sitting.deckName = deckName;
+			sitting.questions = questions;
+			this->sittings[deckId] = sitting;
 		}
 
-		int GetDeckId() const override { return this->deckId; }
-		const std::string& GetDeckName() const override { return this->deckName; }
-		const std::vector<AiQuestion>& GetQuestions() const override { return this->questions; }
-
-		bool RecordGrade(bool gotIt) override {
-			if (this->questions.empty()) {
+		bool HasUnanswered(int deckId) const override {
+			const Sitting* sitting = this->Find(deckId);
+			if (sitting == nullptr || sitting->questions.empty()) {
 				return false;
 			}
-			if (this->correct + this->wrong >= static_cast<int>(this->questions.size())) {
+			return sitting->correct + sitting->wrong < static_cast<int>(sitting->questions.size());
+		}
+
+		const std::string& GetDeckName(int deckId) const override {
+			const Sitting* sitting = this->Find(deckId);
+			if (sitting == nullptr) {
+				return EmptyName();
+			}
+			return sitting->deckName;
+		}
+
+		const std::vector<AiQuestion>& GetQuestions(int deckId) const override {
+			const Sitting* sitting = this->Find(deckId);
+			if (sitting == nullptr) {
+				return EmptyQuestions();
+			}
+			return sitting->questions;
+		}
+
+		bool RecordGrade(int deckId, bool gotIt) override {
+			Sitting* sitting = this->Find(deckId);
+			if (sitting == nullptr || sitting->questions.empty()) {
+				return false;
+			}
+			if (sitting->correct + sitting->wrong >= static_cast<int>(sitting->questions.size())) {
 				return false;
 			}
 			if (gotIt) {
-				this->correct += 1;
+				sitting->correct += 1;
 			} else {
-				this->wrong += 1;
+				sitting->wrong += 1;
 			}
 			return true;
 		}
 
-		int GetCorrect() const override { return this->correct; }
-		int GetWrong() const override { return this->wrong; }
+		int GetCorrect(int deckId) const override {
+			const Sitting* sitting = this->Find(deckId);
+			return sitting == nullptr ? 0 : sitting->correct;
+		}
 
-		void Clear() override {
-			this->deckId = 0;
-			this->deckName.clear();
-			this->questions.clear();
-			this->correct = 0;
-			this->wrong = 0;
+		int GetWrong(int deckId) const override {
+			const Sitting* sitting = this->Find(deckId);
+			return sitting == nullptr ? 0 : sitting->wrong;
+		}
+
+		void Clear(int deckId) override {
+			this->sittings.erase(deckId);
 		}
 
 	private:
-		int deckId = 0;
-		std::string deckName;
-		std::vector<AiQuestion> questions;
-		int correct = 0;
-		int wrong = 0;
+		struct Sitting {
+			std::string deckName;
+			std::vector<AiQuestion> questions;
+			int correct = 0;
+			int wrong = 0;
+		};
+
+		std::map<int, Sitting> sittings;
+
+		Sitting* Find(int deckId) {
+			auto found = this->sittings.find(deckId);
+			return found == this->sittings.end() ? nullptr : &found->second;
+		}
+
+		const Sitting* Find(int deckId) const {
+			auto found = this->sittings.find(deckId);
+			return found == this->sittings.end() ? nullptr : &found->second;
+		}
+
+		static const std::string& EmptyName() {
+			static const std::string empty;
+			return empty;
+		}
+
+		static const std::vector<AiQuestion>& EmptyQuestions() {
+			static const std::vector<AiQuestion> empty;
+			return empty;
+		}
 };
 
 #endif
