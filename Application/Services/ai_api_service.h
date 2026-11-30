@@ -10,4 +10,8 @@ class IAIAPIService {
 		virtual std::string GenerateResponse(const std::string& prompt, const std::string& apiKey) = 0;
 };
 
+class IGeminiApiService : public IAIAPIService {};
+
+class IGrokApiService : public IAIAPIService {};
+
 #endif

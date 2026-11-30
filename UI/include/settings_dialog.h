@@ -11,7 +11,9 @@ class SettingsDialog : public wxDialog {
 		~SettingsDialog() override;
 
 		wxBoxSizer* rootSizer;
+		wxChoice* aiProviderCtrl;
 		wxTextCtrl* aiKeyCtrl;
+		wxTextCtrl* grokKeyCtrl;
 		wxTextCtrl* calendarKeyCtrl;
 		wxStaticText* statusLabel;
 		wxButton* googleButton;
@@ -26,6 +28,13 @@ class SettingsDialog : public wxDialog {
 		bool signingIn = false;
 		bool googleSignedIn = false;
 
+		wxStaticText* geminiKeyLabel = nullptr;
+		wxStaticText* grokKeyLabel = nullptr;
+
+		bool GrokSelected() const;
+		void ShowSelectedProviderKey();
+		void FitToContent();
+		void OnProviderChanged(wxCommandEvent& event);
 		void OnGoogle(wxCommandEvent& event);
 		void OnAuthFinished(bool failed, bool fromSignOut);
 		void OnClose(wxCloseEvent& event);

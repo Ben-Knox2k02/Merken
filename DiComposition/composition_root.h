@@ -39,6 +39,7 @@
 #include "../Infrastructure/Persistence/UserProfile/user_profile_repository.h"
 #include "../Infrastructure/GoogleCalendar/google_calendar_service.h"
 #include "../Infrastructure/GeminiApi/gemini_api_service.h"
+#include "../Infrastructure/GrokApi/grok_api_service.h"
 #include "../Infrastructure/AppSettings/app_settings_service.h"
 #include "../Infrastructure/DateProvider/date_provider_service.h"
 #include "../Infrastructure/AiStudyCache/in_memory_ai_study_cache_service.h"
@@ -66,7 +67,8 @@ inline auto MakeInjector() {
 		di::bind<IUserProfileRepository>().to<UserProfileRepository>().in(di::singleton),
 		di::bind<IHttpClient>().to<WxHttpClient>().in(di::singleton),
 		di::bind<ICalendarAPIService>().to<GoogleCalendarService>().in(di::singleton),
-		di::bind<IAIAPIService>().to<GeminiApiService>().in(di::singleton),
+		di::bind<IGeminiApiService>().to<GeminiApiService>().in(di::singleton),
+		di::bind<IGrokApiService>().to<GrokApiService>().in(di::singleton),
 		di::bind<IAppSettingsService>().to<AppSettingsService>().in(di::singleton),
 		di::bind<IDateProviderService>().to<DateProviderService>().in(di::singleton),
 		di::bind<IAiStudyCacheService>().to<InMemoryAiStudyCacheService>().in(di::singleton),

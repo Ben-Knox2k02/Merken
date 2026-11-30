@@ -100,6 +100,8 @@ TEST_CASE("GoogleAuthService SignIn sends the verifier that matches the challeng
 TEST_CASE("GoogleAuthService SignIn keeps other settings") {
 	Fixture f;
 	f.settings.settings.aiApiKey = "ai-key";
+	f.settings.settings.grokApiKey = "grok-key";
+	f.settings.settings.aiProvider = AiProvider::Grok;
 	f.settings.settings.theme = "dark";
 	f.ApproveWithCode("abc");
 	f.http.QueueResponse(200, kTokenBody);
@@ -108,6 +110,8 @@ TEST_CASE("GoogleAuthService SignIn keeps other settings") {
 	REQUIRE(service.SignIn());
 
 	CHECK(f.settings.settings.aiApiKey == "ai-key");
+	CHECK(f.settings.settings.grokApiKey == "grok-key");
+	CHECK(f.settings.settings.aiProvider == AiProvider::Grok);
 	CHECK(f.settings.settings.theme == "dark");
 }
 
@@ -271,6 +275,8 @@ TEST_CASE("GoogleAuthService SignOut clears the Google tokens only") {
 	f.settings.settings.calendarRefreshToken = "refresh-1";
 	f.settings.settings.calendarTokenExpiresAt = 99;
 	f.settings.settings.aiApiKey = "ai-key";
+	f.settings.settings.grokApiKey = "grok-key";
+	f.settings.settings.aiProvider = AiProvider::Grok;
 	GoogleAuthService service = f.Make();
 
 	service.SignOut();
@@ -279,5 +285,7 @@ TEST_CASE("GoogleAuthService SignOut clears the Google tokens only") {
 	CHECK(f.settings.settings.calendarRefreshToken == "");
 	CHECK(f.settings.settings.calendarTokenExpiresAt == 0);
 	CHECK(f.settings.settings.aiApiKey == "ai-key");
+	CHECK(f.settings.settings.grokApiKey == "grok-key");
+	CHECK(f.settings.settings.aiProvider == AiProvider::Grok);
 	CHECK_FALSE(service.IsSignedIn());
 }

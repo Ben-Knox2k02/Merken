@@ -6,6 +6,8 @@
 struct SaveAppSettingsRequest {
 	std::string calendarApiKey;
 	std::string aiApiKey;
+	std::string grokApiKey;
+	std::string aiProvider;
 };
 
 #endif

@@ -122,7 +122,7 @@ void AiStudyPanel::StartTest() {
 	this->questions.clear();
 	this->currentIndex = 0;
 	this->header->SetLabel("AI Study");
-	this->statusLabel->SetLabel("Loading questionsΓÇª");
+	this->statusLabel->SetLabel("Loading questions...");
 	this->typeLabel->Hide();
 	this->questionText->SetLabel(wxEmptyString);
 	this->answerText->Hide();
@@ -154,7 +154,7 @@ void AiStudyPanel::OnLoaded(const AiStudyResponse& response) {
 	}
 
 	if (!response.success) {
-		this->ShowError("Could not start AI study. Check that the deck has cards and a Gemini API key is saved.");
+		this->ShowError("Could not start AI study. Check that the deck has cards and an API key is saved for the selected AI provider.");
 		return;
 	}
 

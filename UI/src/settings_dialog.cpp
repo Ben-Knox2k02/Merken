@@ -25,9 +25,21 @@ SettingsDialog::SettingsDialog(wxWindow* parent)
 	wxFlexGridSizer* fields = new wxFlexGridSizer(2, 10, 12);
 	fields->AddGrowableCol(1, 1);
 
-	fields->Add(new wxStaticText(this, wxID_ANY, "Gemini API key:"), 0, wxALIGN_CENTER_VERTICAL);
+	fields->Add(new wxStaticText(this, wxID_ANY, "AI provider:"), 0, wxALIGN_CENTER_VERTICAL);
+	this->aiProviderCtrl = new wxChoice(this, wxID_ANY);
+	this->aiProviderCtrl->Append("Gemini");
+	this->aiProviderCtrl->Append("Grok");
+	fields->Add(this->aiProviderCtrl, 1, wxEXPAND);
+
+	this->geminiKeyLabel = new wxStaticText(this, wxID_ANY, "Gemini API key:");
+	fields->Add(this->geminiKeyLabel, 0, wxALIGN_CENTER_VERTICAL);
 	this->aiKeyCtrl = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxTE_PASSWORD);
 	fields->Add(this->aiKeyCtrl, 1, wxEXPAND);
+
+	this->grokKeyLabel = new wxStaticText(this, wxID_ANY, "Grok API key:");
+	fields->Add(this->grokKeyLabel, 0, wxALIGN_CENTER_VERTICAL);
+	this->grokKeyCtrl = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxTE_PASSWORD);
+	fields->Add(this->grokKeyCtrl, 1, wxEXPAND);
 
 	fields->Add(new wxStaticText(this, wxID_ANY, "Calendar API key:"), 0, wxALIGN_CENTER_VERTICAL);
 	this->calendarKeyCtrl = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxTE_PASSWORD);
@@ -35,8 +47,11 @@ SettingsDialog::SettingsDialog(wxWindow* parent)
 
 	auto& service = wxGetApp().GetInjector().create<IAppSettingsService&>();
 	const AppSettings settings = service.GetSettings();
+	this->aiProviderCtrl->SetSelection(settings.aiProvider == AiProvider::Grok ? 1 : 0);
 	this->aiKeyCtrl->ChangeValue(wxString::FromUTF8(settings.aiApiKey.c_str()));
+	this->grokKeyCtrl->ChangeValue(wxString::FromUTF8(settings.grokApiKey.c_str()));
 	this->calendarKeyCtrl->ChangeValue(wxString::FromUTF8(settings.calendarApiKey.c_str()));
+	this->ShowSelectedProviderKey();
 
 	this->googleButton = new wxButton(this, wxID_ANY, "Sign in with Google");
 	ApplyButtonPadding(this->googleButton);
@@ -65,14 +80,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent)
 	this->rootSizer->Add(buttons, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 16);
 
 	this->SetSizer(this->rootSizer);
-	this->Fit();
-	const int width = this->FromDIP(480);
-	wxSize size = this->GetSize();
-	if (size.GetWidth() < width) {
-		size.SetWidth(width);
-	}
-	this->SetMinSize(size);
-	this->SetSize(size);
+	this->FitToContent();
 	Theme::Get().StyleDialog(this);
 
 	auto status = wxGetApp().GetInjector().create<GetGoogleSignInStatusUseCase>();
@@ -82,7 +90,39 @@ SettingsDialog::SettingsDialog(wxWindow* parent)
 
 	this->okButton->Bind(wxEVT_BUTTON, &SettingsDialog::OnSave, this);
 	this->googleButton->Bind(wxEVT_BUTTON, &SettingsDialog::OnGoogle, this);
+	this->aiProviderCtrl->Bind(wxEVT_CHOICE, &SettingsDialog::OnProviderChanged, this);
 	this->Bind(wxEVT_CLOSE_WINDOW, &SettingsDialog::OnClose, this);
+}
+
+bool SettingsDialog::GrokSelected() const {
+	return this->aiProviderCtrl->GetSelection() == 1;
+}
+
+void SettingsDialog::ShowSelectedProviderKey() {
+	const bool grok = this->GrokSelected();
+	wxSizer* fields = this->aiKeyCtrl->GetContainingSizer();
+	fields->Show(this->geminiKeyLabel, !grok);
+	fields->Show(this->aiKeyCtrl, !grok);
+	fields->Show(this->grokKeyLabel, grok);
+	fields->Show(this->grokKeyCtrl, grok);
+}
+
+void SettingsDialog::FitToContent() {
+	this->SetMinSize(wxDefaultSize);
+	this->Fit();
+	wxSize size = this->GetSize();
+	const int width = this->FromDIP(480);
+	if (size.GetWidth() < width) {
+		size.SetWidth(width);
+	}
+	this->SetMinSize(size);
+	this->SetSize(size);
+	this->Layout();
+}
+
+void SettingsDialog::OnProviderChanged(wxCommandEvent&) {
+	this->ShowSelectedProviderKey();
+	this->FitToContent();
 }
 
 SettingsDialog::~SettingsDialog() {
@@ -121,7 +161,9 @@ void SettingsDialog::OnSave(wxCommandEvent&) {
 	}
 
 	SaveAppSettingsRequest request;
+	request.aiProvider = this->GrokSelected() ? AiProvider::Grok : AiProvider::Gemini;
 	request.aiApiKey = this->aiKeyCtrl->GetValue().ToStdString(wxConvUTF8);
+	request.grokApiKey = this->grokKeyCtrl->GetValue().ToStdString(wxConvUTF8);
 	request.calendarApiKey = this->calendarKeyCtrl->GetValue().ToStdString(wxConvUTF8);
 
 	auto useCase = wxGetApp().GetInjector().create<SaveAppSettingsUseCase>();

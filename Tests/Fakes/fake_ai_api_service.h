@@ -4,7 +4,8 @@
 #include <string>
 #include "../../Application/Services/ai_api_service.h"
 
-class FakeAiApiService : public IAIAPIService {
+template <typename Interface>
+class FakeAiApiServiceT : public Interface {
 	public:
 		std::string reply = "Fill in: ___ means hello.";
 		std::string lastPrompt;
@@ -18,5 +19,8 @@ class FakeAiApiService : public IAIAPIService {
 			return this->reply;
 		}
 };
+
+using FakeAiApiService = FakeAiApiServiceT<IGeminiApiService>;
+using FakeGrokApiService = FakeAiApiServiceT<IGrokApiService>;
 
 #endif

@@ -47,8 +47,12 @@ echo Infrastructure\GeminiApi\gemini_api_service.cpp
 g++ -std=c++17 -c Infrastructure\GeminiApi\gemini_api_service.cpp -I ThirdParty\doctest -o obj\gemini_api_service.o
 if errorlevel 1 exit /b 1
 
+echo Infrastructure\GrokApi\grok_api_service.cpp
+g++ -std=c++17 -c Infrastructure\GrokApi\grok_api_service.cpp -I ThirdParty\doctest -o obj\grok_api_service.o
+if errorlevel 1 exit /b 1
+
 echo Linking...
-g++ obj\main.o obj\google_calendar_service.o obj\google_pkce.o obj\google_client_config.o obj\google_auth_service.o obj\gemini_api_service.o obj\*_tests.o obj\*_usecase.o -o %OUT%
+g++ obj\main.o obj\google_calendar_service.o obj\google_pkce.o obj\google_client_config.o obj\google_auth_service.o obj\gemini_api_service.o obj\grok_api_service.o obj\*_tests.o obj\*_usecase.o -o %OUT%
 if errorlevel 1 exit /b 1
 
 echo Running %OUT%

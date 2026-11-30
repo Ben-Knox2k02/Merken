@@ -12,11 +12,13 @@ class AiStudyUseCase {
 	public:
 		AiStudyUseCase(
 			IDeckRepository& deckRepository,
-			IAIAPIService& aiApiService,
+			IGeminiApiService& geminiApiService,
+			IGrokApiService& grokApiService,
 			IAppSettingsService& appSettingsService,
 			IAiStudyCacheService& aiStudyCacheService
 		) : deckRepository(deckRepository),
-			aiApiService(aiApiService),
+			geminiApiService(geminiApiService),
+			grokApiService(grokApiService),
 			appSettingsService(appSettingsService),
 			aiStudyCacheService(aiStudyCacheService) {}
 
@@ -24,7 +26,8 @@ class AiStudyUseCase {
 
 	private:
 		IDeckRepository& deckRepository;
-		IAIAPIService& aiApiService;
+		IGeminiApiService& geminiApiService;
+		IGrokApiService& grokApiService;
 		IAppSettingsService& appSettingsService;
 		IAiStudyCacheService& aiStudyCacheService;
 };

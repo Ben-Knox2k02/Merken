@@ -4,7 +4,7 @@
 #include "../../Application/Services/ai_api_service.h"
 #include "../../Application/Services/http_client.h"
 
-class GeminiApiService : public IAIAPIService {
+class GeminiApiService : public IGeminiApiService {
 	public:
 		explicit GeminiApiService(IHttpClient& httpClient) : httpClient(httpClient) {}
 

@@ -17,9 +17,13 @@ AiStudyResponse AiStudyUseCase::Execute(const AiStudyRequest& request) {
 	}
 
 	response.deckName = deck->GetName();
-	const std::string apiKey = this->appSettingsService.GetSettings().aiApiKey;
+	const AppSettings settings = this->appSettingsService.GetSettings();
+	const bool useGrok = settings.aiProvider == AiProvider::Grok;
+	const std::string apiKey = useGrok ? settings.grokApiKey : settings.aiApiKey;
 	const AiPrompt prompt = AiPrompt::Build(*deck);
-	const std::string reply = this->aiApiService.GenerateResponse(prompt.GetText(), apiKey);
+	const std::string reply = useGrok
+		? this->grokApiService.GenerateResponse(prompt.GetText(), apiKey)
+		: this->geminiApiService.GenerateResponse(prompt.GetText(), apiKey);
 	const std::vector<AiQuestion> questions = AiQuestion::ParseMultiple(reply, deck->GetCards());
 	if (questions.empty()) {
 		this->aiStudyCacheService.Clear();

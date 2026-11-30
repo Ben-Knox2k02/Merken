@@ -53,6 +53,10 @@ std::string ToJson(const AppSettings& settings) {
 		+ std::to_string(settings.calendarTokenExpiresAt)
 		+ "\",\n    \"aiApiKey\": \""
 		+ EscapeJson(settings.aiApiKey)
+		+ "\",\n    \"grokApiKey\": \""
+		+ EscapeJson(settings.grokApiKey)
+		+ "\",\n    \"aiProvider\": \""
+		+ EscapeJson(settings.aiProvider)
 		+ "\",\n    \"theme\": \""
 		+ EscapeJson(settings.theme)
 		+ "\"\n}\n";
@@ -68,6 +72,8 @@ AppSettings FromJson(const std::string& json) {
 		10
 	);
 	settings.aiApiKey = ExtractValue(json, "aiApiKey");
+	settings.grokApiKey = ExtractValue(json, "grokApiKey");
+	settings.aiProvider = ExtractValue(json, "aiProvider");
 	settings.theme = ExtractValue(json, "theme");
 	return settings;
 }

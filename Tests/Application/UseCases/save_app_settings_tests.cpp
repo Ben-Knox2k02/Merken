@@ -9,11 +9,15 @@ TEST_CASE("SaveAppSettingsUseCase stores API keys") {
 	SaveAppSettingsRequest request;
 	request.calendarApiKey = "cal-key";
 	request.aiApiKey = "ai-key";
+	request.grokApiKey = "grok-key";
+	request.aiProvider = AiProvider::Grok;
 
 	CHECK(useCase.Execute(request));
 	CHECK(appSettings.saveCount == 1);
 	CHECK(appSettings.settings.calendarApiKey == "cal-key");
 	CHECK(appSettings.settings.aiApiKey == "ai-key");
+	CHECK(appSettings.settings.grokApiKey == "grok-key");
+	CHECK(appSettings.settings.aiProvider == AiProvider::Grok);
 }
 
 TEST_CASE("SaveAppSettingsUseCase keeps the saved theme") {
@@ -24,10 +28,14 @@ TEST_CASE("SaveAppSettingsUseCase keeps the saved theme") {
 	SaveAppSettingsRequest request;
 	request.calendarApiKey = "cal-key";
 	request.aiApiKey = "ai-key";
+	request.grokApiKey = "grok-key";
+	request.aiProvider = "other";
 
 	CHECK(useCase.Execute(request));
 	CHECK(appSettings.settings.theme == "dark");
 	CHECK(appSettings.settings.aiApiKey == "ai-key");
+	CHECK(appSettings.settings.grokApiKey == "grok-key");
+	CHECK(appSettings.settings.aiProvider == AiProvider::Gemini);
 }
 
 TEST_CASE("SaveAppSettingsUseCase keeps the Google refresh token") {
@@ -40,10 +48,14 @@ TEST_CASE("SaveAppSettingsUseCase keeps the Google refresh token") {
 	SaveAppSettingsRequest request;
 	request.calendarApiKey = "cal-key";
 	request.aiApiKey = "ai-key";
+	request.grokApiKey = "grok-key";
+	request.aiProvider = AiProvider::Grok;
 
 	CHECK(useCase.Execute(request));
 	CHECK(appSettings.settings.calendarApiKey == "cal-key");
 	CHECK(appSettings.settings.aiApiKey == "ai-key");
+	CHECK(appSettings.settings.grokApiKey == "grok-key");
+	CHECK(appSettings.settings.aiProvider == AiProvider::Grok);
 	CHECK(appSettings.settings.calendarRefreshToken == "refresh");
 	CHECK(appSettings.settings.calendarTokenExpiresAt == 123);
 	CHECK(appSettings.settings.theme == "dark");
