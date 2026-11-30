@@ -1,12 +1,14 @@
 #include "ai_study_panel.h"
 #include "centered_message.h"
 #include "chevron_button.h"
+#include "study_card.h"
 #include "theme.h"
 #include "mainframe.h"
 #include "app.h"
 #include <wx/statline.h>
 #include "../../Application/UseCases/AI/AiStudy/ai_study_usecase.h"
 #include "../../Application/UseCases/AI/RecordAiStudyGrade/record_ai_study_grade_usecase.h"
+#include <algorithm>
 #include <thread>
 
 wxDECLARE_APP(App);
@@ -25,11 +27,17 @@ AiStudyPanel::AiStudyPanel(wxWindow* parent, int deckId)
 	: wxPanel(parent),
 	  deckId(deckId),
 	  currentIndex(0),
-	  alive(std::make_shared<bool>(true)) {
+	  alive(std::make_shared<bool>(true)),
+	  cardHost(nullptr),
+	  answerVisible(false),
+	  spreading(false),
+	  spreadHostSize(0, 0) {
 	this->SetBackgroundStyle(wxBG_STYLE_PAINT);
+	this->SetDoubleBuffered(true);
 	this->rootSizer = new wxBoxSizer(wxVERTICAL);
 
 	const Theme& theme = Theme::Get();
+	this->SetBackgroundColour(theme.color.window);
 	this->header = new wxStaticText(
 		this,
 		wxID_ANY,
@@ -57,23 +65,24 @@ AiStudyPanel::AiStudyPanel(wxWindow* parent, int deckId)
 	wxBoxSizer* body = new wxBoxSizer(wxVERTICAL);
 	body->Add(new wxStaticLine(this, wxID_ANY), 0, wxEXPAND);
 
-	this->statusLabel = new wxStaticText(this, wxID_ANY, wxEmptyString);
-	body->Add(this->statusLabel, 0, wxALIGN_CENTER_HORIZONTAL | wxALL, 4);
+	this->cardHost = new wxPanel();
+	this->cardHost->SetBackgroundStyle(wxBG_STYLE_PAINT);
+	this->cardHost->Create(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE | wxCLIP_CHILDREN);
+	this->cardHost->SetBackgroundColour(theme.color.window);
+	this->cardHost->Bind(wxEVT_ERASE_BACKGROUND, [](wxEraseEvent&) {});
+	this->cardHost->Bind(wxEVT_PAINT, [this](wxPaintEvent&) {
+		wxPaintDC dc(this->cardHost);
+		dc.SetPen(*wxTRANSPARENT_PEN);
+		dc.SetBrush(wxBrush(this->cardHost->GetBackgroundColour()));
+		dc.DrawRectangle(this->cardHost->GetClientRect());
+	});
+	this->backCard = new StudyCard(this->cardHost);
+	this->card = new StudyCard(this->cardHost);
+	this->backCard->Hide();
+	body->Add(this->cardHost, 1, wxEXPAND);
 
-	this->typeLabel = new wxStaticText(this, wxID_ANY, wxEmptyString);
-	body->Add(this->typeLabel, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, 16);
-
-	this->questionText = new wxStaticText(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxALIGN_CENTRE_HORIZONTAL);
-	wxFont questionFont = this->questionText->GetFont();
-	questionFont.SetPointSize(questionFont.GetPointSize() + 4);
-	this->questionText->SetFont(questionFont);
-	body->Add(this->questionText, 1, wxEXPAND | wxALL, 20);
-
-	this->answerText = new wxStaticText(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxALIGN_CENTRE_HORIZONTAL);
-	body->Add(this->answerText, 0, wxALIGN_CENTER_HORIZONTAL | wxALL, 8);
-
-	this->scoreLabel = new wxStaticText(this, wxID_ANY, wxEmptyString);
-	body->Add(this->scoreLabel, 0, wxALIGN_CENTER_HORIZONTAL | wxALL, 8);
+	this->scoreLabel = new wxStaticText(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxALIGN_CENTRE_HORIZONTAL);
+	body->Add(this->scoreLabel, 0, wxALIGN_CENTER_HORIZONTAL | wxALL, 4);
 
 	wxBoxSizer* gradeSizer = new wxBoxSizer(wxHORIZONTAL);
 	this->showAnswerButton = new wxButton(this, wxID_ANY, "Show answer");
@@ -86,6 +95,12 @@ AiStudyPanel::AiStudyPanel(wxWindow* parent, int deckId)
 	gradeSizer->Add(this->gotItButton, 0, wxRIGHT, 8);
 	gradeSizer->Add(this->missedItButton, 0);
 	body->Add(gradeSizer, 0, wxALIGN_CENTER | wxALL, 10);
+
+	this->statusLabel = new wxStaticText(this, wxID_ANY, wxEmptyString);
+	body->Add(this->statusLabel, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, 8);
+
+	this->typeLabel = new wxStaticText(this, wxID_ANY, wxEmptyString);
+	body->Add(this->typeLabel, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, 4);
 
 	this->startAgainButton = new wxButton(this, wxID_ANY, "Start test again");
 	ApplyButtonPadding(this->startAgainButton);
@@ -104,28 +119,77 @@ AiStudyPanel::AiStudyPanel(wxWindow* parent, int deckId)
 	this->missedItButton->Bind(wxEVT_BUTTON, &AiStudyPanel::OnMissedIt, this);
 	this->startAgainButton->Bind(wxEVT_BUTTON, &AiStudyPanel::OnStartAgain, this);
 	this->backButton->Bind(wxEVT_BUTTON, &AiStudyPanel::OnBack, this);
+	this->cardHost->Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
+		event.Skip();
+		const wxSize size = event.GetSize();
+		if (size == this->spreadHostSize) {
+			return;
+		}
+		this->spreadHostSize = size;
+		this->CallAfter([this]() { this->ApplySpread(); });
+	});
 
 	this->StartTest();
+	this->CallAfter([this]() { this->ApplySpread(); });
 }
 
 AiStudyPanel::~AiStudyPanel() {
 	*this->alive = false;
 }
 
-void AiStudyPanel::OnPaint(wxPaintEvent& event) {	
+void AiStudyPanel::OnPaint(wxPaintEvent&) {
 	wxAutoBufferedPaintDC dc(this);
-	dc.SetBrush(wxBrush(this->GetBackgroundColour()));
+	dc.SetBackground(wxBrush(this->GetBackgroundColour()));
 	dc.Clear();
+}
+
+void AiStudyPanel::ApplySpread() {
+	if (this->spreading || this->card == nullptr || this->backCard == nullptr || this->cardHost == nullptr) {
+		return;
+	}
+	const int row = this->cardHost->GetClientSize().GetWidth();
+	const int hostH = this->cardHost->GetClientSize().GetHeight();
+	if (row < 2 || hostH < 2) {
+		return;
+	}
+	this->spreading = true;
+	this->card->SetSliding(false);
+	this->backCard->SetSliding(false);
+
+	const int gutter = this->FromDIP(Theme::Get().space.xxl);
+	const int cardW = std::max(1, (row / 2) * 2 / 3);
+	const int cardH = std::max(1, hostH - 2 * gutter);
+	const int frontTop = (hostH - cardH) / 2;
+	this->card->SetBaseWidth(cardW);
+	this->backCard->SetBaseWidth(cardW);
+
+	{
+		HostRedraw host(this->cardHost);
+		if (!this->answerVisible) {
+			const int frontLeft = (row - cardW) / 2;
+			PlaceStudyCard(this->card, frontLeft, frontTop, cardW, cardH, true);
+			PlaceStudyCard(this->backCard, frontLeft, frontTop, cardW, cardH, false);
+		} else {
+			const int pair = cardW * 2 + gutter;
+			const int frontLeft = (row - pair) / 2;
+			const int backLeft = frontLeft + cardW + gutter;
+			PlaceStudyCard(this->card, frontLeft, frontTop, cardW, cardH, true);
+			PlaceStudyCard(this->backCard, backLeft, frontTop, cardW, cardH, true);
+		}
+	}
+	this->spreading = false;
 }
 
 void AiStudyPanel::StartTest() {
 	this->questions.clear();
 	this->currentIndex = 0;
 	this->header->SetLabel("AI Study");
-	this->statusLabel->SetLabel("Loading questions...");
+	this->answerVisible = false;
+	this->card->ShowNotice("Loading questions...");
+	this->ApplySpread();
+	this->statusLabel->Hide();
 	this->typeLabel->Hide();
-	this->questionText->SetLabel(wxEmptyString);
-	this->answerText->Hide();
+	this->scoreLabel->SetLabel(wxEmptyString);
 	this->scoreLabel->Hide();
 	this->showAnswerButton->Hide();
 	this->gotItButton->Hide();
@@ -173,11 +237,11 @@ void AiStudyPanel::OnLoaded(const AiStudyResponse& response) {
 }
 
 void AiStudyPanel::ShowError(const wxString& message) {
-	this->statusLabel->SetLabel(message);
-	this->statusLabel->Wrap(480);
+	this->answerVisible = false;
+	this->card->SetText(message, StudyCardSide::Neutral);
+	this->ApplySpread();
+	this->statusLabel->Hide();
 	this->typeLabel->Hide();
-	this->questionText->SetLabel(wxEmptyString);
-	this->answerText->Hide();
 	this->scoreLabel->Hide();
 	this->showAnswerButton->Hide();
 	this->gotItButton->Hide();
@@ -192,17 +256,22 @@ void AiStudyPanel::ShowCurrentQuestion() {
 	}
 
 	const AiQuestionResponse& question = this->questions[this->currentIndex];
+	this->answerVisible = false;
+	this->card->SetText(wxString::FromUTF8(question.text.c_str()), StudyCardSide::Front);
+	this->ApplySpread();
 	this->statusLabel->SetLabel(wxString::Format(
 		"%d / %d",
 		static_cast<int>(this->currentIndex) + 1,
 		static_cast<int>(this->questions.size())
 	));
+	this->statusLabel->Show();
 	this->typeLabel->SetLabel(TypeCaption(question.type));
 	this->typeLabel->Show();
-	this->questionText->SetLabel(wxString(question.text));
-	this->questionText->Wrap(520);
-	this->answerText->Hide();
-	this->scoreLabel->Show();
+	if (this->scoreLabel->GetLabel().IsEmpty()) {
+		this->scoreLabel->Hide();
+	} else {
+		this->scoreLabel->Show();
+	}
 	this->showAnswerButton->Show();
 	this->showAnswerButton->Enable();
 	this->gotItButton->Show();
@@ -214,10 +283,11 @@ void AiStudyPanel::ShowCurrentQuestion() {
 }
 
 void AiStudyPanel::ShowSummary(const RecordAiStudyGradeResponse& lastGrade) {
-	this->statusLabel->SetLabel("Test complete");
+	this->answerVisible = false;
+	this->card->ShowSummary(lastGrade.correct + lastGrade.wrong, lastGrade.correct);
+	this->ApplySpread();
+	this->statusLabel->Hide();
 	this->typeLabel->Hide();
-	this->questionText->SetLabel(wxEmptyString);
-	this->answerText->Hide();
 	this->scoreLabel->SetLabel(wxString::Format(
 		"Correct: %d\nWrong: %d\n%s",
 		lastGrade.correct,
@@ -265,13 +335,12 @@ void AiStudyPanel::OnShowAnswer(wxCommandEvent&) {
 	if (this->currentIndex >= this->questions.size()) {
 		return;
 	}
-	this->answerText->SetLabel(wxString(this->questions[this->currentIndex].back));
-	this->answerText->Wrap(520);
-	this->answerText->Show();
+	this->answerVisible = true;
+	this->backCard->SetText(wxString::FromUTF8(this->questions[this->currentIndex].back.c_str()), StudyCardSide::Back);
+	this->ApplySpread();
 	this->showAnswerButton->Disable();
 	this->gotItButton->Enable();
 	this->missedItButton->Enable();
-	this->Layout();
 }
 
 void AiStudyPanel::OnGotIt(wxCommandEvent&) {

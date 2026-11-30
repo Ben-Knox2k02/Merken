@@ -8,6 +8,8 @@
 #include "../../Application/UseCases/AI/AiStudy/ai_study_response.h"
 #include "../../Application/UseCases/AI/RecordAiStudyGrade/record_ai_study_grade_response.h"
 
+class StudyCard;
+
 class AiStudyPanel : public wxPanel {
 	public:
 		AiStudyPanel(wxWindow* parent, int deckId);
@@ -17,8 +19,8 @@ class AiStudyPanel : public wxPanel {
 		wxStaticText* header;
 		wxStaticText* statusLabel;
 		wxStaticText* typeLabel;
-		wxStaticText* questionText;
-		wxStaticText* answerText;
+		StudyCard* card;
+		StudyCard* backCard;
 		wxStaticText* scoreLabel;
 		wxButton* showAnswerButton;
 		wxButton* gotItButton;
@@ -46,6 +48,12 @@ class AiStudyPanel : public wxPanel {
 		std::vector<AiQuestionResponse> questions;
 		size_t currentIndex;
 		std::shared_ptr<bool> alive;
+		wxPanel* cardHost;
+		bool answerVisible;
+		bool spreading;
+		wxSize spreadHostSize;
+
+		void ApplySpread();
 };
 
 #endif
