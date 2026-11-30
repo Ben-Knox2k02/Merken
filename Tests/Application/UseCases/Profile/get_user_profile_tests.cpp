@@ -23,7 +23,6 @@ TEST_CASE("GetUserProfileUseCase creates a profile for today when none is stored
 	CHECK(response.headerName == "Profile");
 	CHECK(response.initials == "P");
 	CHECK(response.startDate == "2026-09-21");
-	CHECK_FALSE(response.dailyGoal.has_value());
 	CHECK_FALSE(response.usesAiStudy);
 	CHECK_FALSE(response.guideFinished);
 	CHECK(profiles.saveCount == 1);
@@ -33,7 +32,7 @@ TEST_CASE("GetUserProfileUseCase creates a profile for today when none is stored
 
 TEST_CASE("GetUserProfileUseCase returns the stored profile without saving again") {
 	FakeUserProfileRepository profiles;
-	profiles.profile = UserProfile(TestDate(), "Ada Lovelace", "Term", 20, true, false);
+	profiles.profile = UserProfile(TestDate(), "Ada Lovelace", "Term", true, false);
 	FakeDateProviderService dates(TestDate());
 	GetUserProfileUseCase useCase(profiles, dates);
 
@@ -44,7 +43,6 @@ TEST_CASE("GetUserProfileUseCase returns the stored profile without saving again
 	CHECK(response.headerName == "Ada Lovelace");
 	CHECK(response.initials == "AL");
 	CHECK(response.note == "Term");
-	CHECK(response.dailyGoal == 20);
 	CHECK(response.usesAiStudy);
 	CHECK(profiles.saveCount == 0);
 }

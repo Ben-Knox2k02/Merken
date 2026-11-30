@@ -10,14 +10,12 @@ Date MustCreate(int year, int month, int day) {
 
 UserProfile MakeProfile(
 	const std::string& displayName = "",
-	std::optional<int> dailyGoal = std::nullopt,
 	bool guideFinished = false
 ) {
 	return UserProfile(
 		MustCreate(2026, 9, 21),
 		displayName,
 		"",
-		dailyGoal,
 		false,
 		guideFinished,
 		false
@@ -30,7 +28,6 @@ TEST_CASE("UserProfile stores the supplied fields") {
 		MustCreate(2026, 9, 21),
 		"Ada Lovelace",
 		"Term",
-		20,
 		true,
 		false,
 		true
@@ -39,7 +36,6 @@ TEST_CASE("UserProfile stores the supplied fields") {
 	CHECK(profile.GetStartDate() == MustCreate(2026, 9, 21));
 	CHECK(profile.GetDisplayName() == "Ada Lovelace");
 	CHECK(profile.GetNote() == "Term");
-	CHECK(profile.GetDailyGoal() == 20);
 	CHECK(profile.UsesAiStudy());
 	CHECK_FALSE(profile.IsGuideFinished());
 	CHECK(profile.IsOnboardingFinished());
@@ -50,14 +46,11 @@ TEST_CASE("UserProfile defaults optional fields") {
 
 	CHECK(profile.GetDisplayName().empty());
 	CHECK(profile.GetNote().empty());
-	CHECK_FALSE(profile.GetDailyGoal().has_value());
-	CHECK_FALSE(profile.HasDailyGoal());
 	CHECK_FALSE(profile.UsesAiStudy());
 	CHECK_FALSE(profile.IsGuideFinished());
 	CHECK_FALSE(profile.IsOnboardingFinished());
 	CHECK(profile.HeaderName() == "Profile");
 	CHECK(profile.Initials() == "P");
-	CHECK_FALSE(profile.IsGoalMet(100));
 }
 
 TEST_CASE("UserProfile::HeaderName trims the display name") {
@@ -73,35 +66,6 @@ TEST_CASE("UserProfile::Initials uses the first letter of the first two words") 
 	CHECK(MakeProfile("  grace\thopper ").Initials() == "GH");
 	CHECK(MakeProfile("Ada").Initials() == "A");
 	CHECK(MakeProfile("").Initials() == "P");
-}
-
-TEST_CASE("UserProfile::SetDailyGoal keeps only a positive goal") {
-	UserProfile profile = MakeProfile();
-
-	profile.SetDailyGoal(20);
-	CHECK(profile.GetDailyGoal() == 20);
-	CHECK(profile.HasDailyGoal());
-
-	profile.SetDailyGoal(0);
-	CHECK_FALSE(profile.GetDailyGoal().has_value());
-
-	profile.SetDailyGoal(10);
-	profile.SetDailyGoal(-3);
-	CHECK_FALSE(profile.HasDailyGoal());
-
-	profile.SetDailyGoal(15);
-	profile.SetDailyGoal(std::nullopt);
-	CHECK_FALSE(profile.GetDailyGoal().has_value());
-}
-
-TEST_CASE("UserProfile::IsGoalMet compares the reviewed count with the daily goal") {
-	UserProfile profile = MakeProfile("", 20);
-	CHECK_FALSE(profile.IsGoalMet(19));
-	CHECK(profile.IsGoalMet(20));
-	CHECK(profile.IsGoalMet(21));
-
-	profile.SetDailyGoal(std::nullopt);
-	CHECK_FALSE(profile.IsGoalMet(21));
 }
 
 TEST_CASE("UserProfile::NextGuideStep follows deck and card counts") {

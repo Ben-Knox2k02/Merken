@@ -12,7 +12,7 @@ Date TestDate() {
 
 TEST_CASE("FinishGuideUseCase marks the guide finished") {
 	FakeUserProfileRepository profiles;
-	profiles.profile = UserProfile(TestDate(), "Ada", "", 20, false, false, true);
+	profiles.profile = UserProfile(TestDate(), "Ada", "", false, false, true);
 	FinishGuideUseCase useCase(profiles);
 
 	CHECK(useCase.Execute());
@@ -24,7 +24,7 @@ TEST_CASE("FinishGuideUseCase marks the guide finished") {
 
 TEST_CASE("FinishGuideUseCase does not save again when the guide is already finished") {
 	FakeUserProfileRepository profiles;
-	profiles.profile = UserProfile(TestDate(), "Ada", "", std::nullopt, false, true, true);
+	profiles.profile = UserProfile(TestDate(), "Ada", "", false, true, true);
 	FinishGuideUseCase useCase(profiles);
 
 	CHECK(useCase.Execute());

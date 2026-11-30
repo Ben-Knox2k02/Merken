@@ -97,5 +97,8 @@ std::vector<std::string> DbScripts::GetScripts() const {
 				google_event_id TEXT NOT NULL DEFAULT ''
 			);
 		)",
+		R"(
+			ALTER TABLE user_profile DROP COLUMN daily_goal;
+		)",
 	};
 }

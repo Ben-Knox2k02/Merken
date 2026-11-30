@@ -1,7 +1,6 @@
 #ifndef GET_USER_PROFILE_RESPONSE_H
 #define GET_USER_PROFILE_RESPONSE_H
 
-#include <optional>
 #include <string>
 
 struct GetUserProfileResponse {
@@ -11,7 +10,6 @@ struct GetUserProfileResponse {
 	std::string initials;
 	std::string note;
 	std::string startDate;
-	std::optional<int> dailyGoal;
 	bool usesAiStudy;
 	bool guideFinished;
 	bool onboardingFinished;

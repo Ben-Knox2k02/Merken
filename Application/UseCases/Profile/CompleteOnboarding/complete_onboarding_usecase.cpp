@@ -7,7 +7,6 @@ bool CompleteOnboardingUseCase::Execute(const CompleteOnboardingRequest& request
 	}
 
 	existing->UpdateDisplayName(request.displayName);
-	existing->SetDailyGoal(request.dailyGoal);
 	existing->MarkOnboardingFinished();
 	return this->userProfileRepository.SaveUserProfile(*existing);
 }

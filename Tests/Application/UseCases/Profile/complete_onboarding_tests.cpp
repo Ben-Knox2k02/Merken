@@ -10,25 +10,24 @@ Date TestDate() {
 }
 }
 
-TEST_CASE("CompleteOnboardingUseCase saves the name and goal and marks onboarding finished") {
+TEST_CASE("CompleteOnboardingUseCase saves the name and marks onboarding finished") {
 	FakeUserProfileRepository profiles;
-	profiles.profile = UserProfile(TestDate(), "", "Keep", std::nullopt, true, false, false);
+	profiles.profile = UserProfile(TestDate(), "", "Keep", true, false, false);
 	CompleteOnboardingUseCase useCase(profiles);
 
-	bool saved = useCase.Execute(CompleteOnboardingRequest{"Ada", 20});
+	bool saved = useCase.Execute(CompleteOnboardingRequest{"Ada"});
 
 	CHECK(saved);
 	REQUIRE(profiles.profile.has_value());
 	CHECK(profiles.profile->GetDisplayName() == "Ada");
 	CHECK(profiles.profile->GetNote() == "Keep");
-	CHECK(profiles.profile->GetDailyGoal() == 20);
 	CHECK(profiles.profile->UsesAiStudy());
 	CHECK(profiles.profile->IsOnboardingFinished());
 	CHECK_FALSE(profiles.profile->IsGuideFinished());
 	CHECK(profiles.profile->GetStartDate() == TestDate());
 }
 
-TEST_CASE("CompleteOnboardingUseCase can finish with no name and no goal") {
+TEST_CASE("CompleteOnboardingUseCase can finish with no name") {
 	FakeUserProfileRepository profiles;
 	profiles.profile = UserProfile(TestDate());
 	CompleteOnboardingUseCase useCase(profiles);
@@ -38,7 +37,6 @@ TEST_CASE("CompleteOnboardingUseCase can finish with no name and no goal") {
 	CHECK(saved);
 	REQUIRE(profiles.profile.has_value());
 	CHECK(profiles.profile->HeaderName() == "Profile");
-	CHECK_FALSE(profiles.profile->HasDailyGoal());
 	CHECK(profiles.profile->IsOnboardingFinished());
 }
 

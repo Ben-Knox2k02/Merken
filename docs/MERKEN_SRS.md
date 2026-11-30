@@ -85,12 +85,11 @@ The system does **not** replace a general calendar client or a general-purpose c
 | **Gemini** | Google’s LLM API used for the AI testing feature. |
 | **AI study** | An optional quiz from a deck’s known cards via Gemini. Separate from spaced-repetition **review**. Session grades (got it / missed it) do not change intervals. |
 | **AI sitting** | One start-test through end-summary. `IAiStudyCacheService` holds the question list **and** sitting grades (correct/wrong) in memory. Not SQLite. Replaced on a new start-test; cleared on failed start. |
-| **User profile** | The one local learner row: display name, note, start date, optional daily goal, AI-study flag, guide-finished flag, and onboarding-finished flag. Not an account. |
-| **Daily goal** | Optional positive count of cards to review today. Unset means no goal. Met when today’s `cardsReviewed` reaches it. |
+| **User profile** | The one local learner row: display name, note, start date, AI-study flag, guide-finished flag, and onboarding-finished flag. Not an account. |
 | **Header name** | Trimmed display name, or `"Profile"` when the trimmed name is empty. |
 | **Initials** | First letter of the first two words of the header name, uppercased. `"P"` when the header name is the fallback. |
 | **Guide step** | `CreateDeck`, `AddCard`, `StudyDeck`, or `None`. Derived by `UserProfile::NextGuideStep`. |
-| **Onboarding** | The one-time capture of display name and daily goal. `CompleteOnboardingUseCase` marks it finished. |
+| **Onboarding** | The one-time capture of the display name. `CompleteOnboardingUseCase` marks it finished. |
 | **AiQuestion** | One generated quiz item: `cardId`, `type` (`Sentence` or `FillIn`), `text`, `back`. Not persisted. |
 | **AiQuestionType** | `Sentence` — a question in words (typically `?`), no cloze blank. `FillIn` — cloze with `___` where the answer goes. Not `CardType`. |
 | **AiPrompt** | Domain object. `Build(deck)` asks Gemini for one tagged question per card. |
@@ -183,7 +182,7 @@ At a high level the product:
 2. Lets the user create, list, update, and delete **cards** inside a deck (front, back, tags).
 3. Lets the user **review** due cards: show front, reveal back, mark remembered or not, then apply spaced repetition and show the next due card.
 4. **Tracks daily progress**: cards reviewed, cards correct, retention rate; shows a heatmap of previous days and a progress bar of cards remaining today.
-5. Keeps one **local profile**: display name, note, start date, optional daily goal, onboarding, and a first-run guide.
+5. Keeps one **local profile**: display name, note, start date, onboarding, and a first-run guide.
 6. Lets the user **schedule study sessions** and sync them with Google Calendar.
 7. Lets the user **test recall with an AI** on a selected deck: one start-test call, walk the question list, self-grade after revealing the back, see right/wrong/% at the end (does not change review dates).
 8. Lets the user **enter API keys** (Gemini, Calendar) in settings, and keeps a saved theme when those keys are saved.
@@ -253,7 +252,7 @@ There is no administrator, no multi-user login, and no role model in the core re
 
 | Bucket | Contents |
 |---|---|
-| **Must (core)** | Decks, recall cards, local SQLite, spaced-repetition review, daily progress record + today view, local profile (name, note, start date, daily goal, onboarding, first-run guide), Calendar create event, AI study quiz from selected-deck cards (session grade + end summary), API key input, offline core |
+| **Must (core)** | Decks, recall cards, local SQLite, spaced-repetition review, daily progress record + today view, local profile (name, note, start date, onboarding, first-run guide), Calendar create event, AI study quiz from selected-deck cards (session grade + end summary), API key input, offline core |
 | **Should** | Progress heatmap, remaining-today progress bar, progress history, view calendar events, delete deck/card, an `usesAiStudy` flag stored on the profile |
 | **Could (stretch)** | Multiple-choice cards, Supabase sync, user accounts |
 | **Won’t (this course)** | Import/export decks, mobile apps, shared/class decks, social features, profile photos, full calendar client, general-purpose AI assistant |
@@ -417,11 +416,10 @@ There is one learner, stored as one `UserProfile`. There is no account and no ph
 | ID | Requirement | Priority |
 |---|---|---|
 | **FR-UP1** | The system shall keep one local user profile. The first read shall create it when none is stored, with today’s date as the start date. If that save fails, the read shall fail and shall not pretend a profile exists. | Must |
-| **FR-UP2** | The user shall be able to change the display name, note, and daily goal. The start date, guide-finished flag, and onboarding-finished flag shall stay as they are on that update. | Must |
+| **FR-UP2** | The user shall be able to change the display name and note. The start date, guide-finished flag, and onboarding-finished flag shall stay as they are on that update. | Must |
 | **FR-UP3** | `HeaderName` shall be the display name with leading and trailing spaces and tabs removed, or `"Profile"` when that is empty. `Initials` shall be the uppercase first letter of the first two words, or `"P"` for the fallback. | Must |
-| **FR-UP4** | A daily goal shall be stored only when it is a positive integer. Zero, a negative number, or an empty goal shall clear it. | Must |
-| **FR-UP5** | `IsGoalMet` shall be true only when a daily goal is set and the reviewed count is at least that goal. | Must |
-| **FR-UP6** | Completing onboarding shall store the display name and daily goal and mark onboarding finished. It shall fail if no profile row exists yet. | Must |
+| **FR-UP4** | The profile shall not store a daily goal. The shipped `daily_goal` column is dropped by a later script and shall not be re-added. | Must |
+| **FR-UP6** | Completing onboarding shall store the display name and mark onboarding finished. It shall fail if no profile row exists yet. | Must |
 | **FR-UP7** | `NextGuideStep` shall return `CreateDeck` when there are no decks, `AddCard` when a selected deck has no cards, `StudyDeck` when that deck has cards, and `None` when no deck is selected or the guide is already finished. | Must |
 | **FR-UP8** | `FinishGuideUseCase` shall mark the guide finished. Calling it again shall succeed and leave the flag set. It shall fail if no profile row exists yet. | Must |
 | **FR-UP9** | The profile shall not store a photo. The shipped `image_path` column is dropped and shall not be re-added. | Must |
@@ -454,8 +452,8 @@ A **user action = one use case**, matching the application layer. Persistence of
 | UC-15 | Delete deck | User | Should | FR-D5 |
 | UC-16 | Delete card | User | Should | FR-C6 |
 | UC-17 | Get user profile | User | Must | FR-UP1, FR-UP3, FR-DB4 |
-| UC-18 | Update user profile | User | Must | FR-UP2, FR-UP4, FR-UP10 |
-| UC-19 | Complete onboarding | User | Must | FR-UP4, FR-UP6 |
+| UC-18 | Update user profile | User | Must | FR-UP2, FR-UP10 |
+| UC-19 | Complete onboarding | User | Must | FR-UP6 |
 | UC-20 | Finish guide | User | Must | FR-UP7, FR-UP8 |
 
 ### UC-01 Create Deck
@@ -661,8 +659,8 @@ This is the primary write path for both `Card` scheduling and `DailyProgress`.
 
 1. UI calls `GetUserProfileUseCase`.
 2. If a row exists, the system returns it.
-3. If none exists, the system creates `UserProfile` with today’s date as `startDate` and empty name, note, and goal, then saves it.
-4. Response: `ok`, `displayName`, `headerName`, `initials`, `note`, `startDate`, `dailyGoal`, `usesAiStudy`, `guideFinished`, `onboardingFinished`.
+3. If none exists, the system creates `UserProfile` with today’s date as `startDate` and an empty name and note, then saves it.
+4. Response: `ok`, `displayName`, `headerName`, `initials`, `note`, `startDate`, `usesAiStudy`, `guideFinished`, `onboardingFinished`.
 
 **Exceptions:** The new row cannot be saved — `ok` is false and no profile is stored.  
 **Postcondition:** Exactly one profile row exists after a successful first read. A later read does not save again.
@@ -671,16 +669,16 @@ This is the primary write path for both `Card` scheduling and `DailyProgress`.
 
 **Goal:** Change the editable profile fields.  
 **Preconditions:** A profile row exists (UC-17 succeeded).  
-**Main flow:** UI calls `UpdateUserProfileUseCase` with `displayName`, `note`, `dailyGoal`, and `usesAiStudy`. The system updates those fields and saves. `startDate`, `guideFinished`, and `onboardingFinished` stay as they were.  
-**Exceptions:** No stored profile — return failure. A non-positive `dailyGoal` clears the goal (FR-UP4).  
+**Main flow:** UI calls `UpdateUserProfileUseCase` with `displayName`, `note`, and `usesAiStudy`. The system updates those fields and saves. `startDate`, `guideFinished`, and `onboardingFinished` stay as they were.  
+**Exceptions:** No stored profile — return failure.  
 **Postcondition:** The saved profile has the new editable fields and the original start date.
 
 ### UC-19 Complete Onboarding
 
-**Goal:** Record the name and daily goal collected at first run, and mark onboarding finished.  
+**Goal:** Record the name collected at first run, and mark onboarding finished.  
 **Preconditions:** A profile row exists.  
-**Main flow:** UI calls `CompleteOnboardingUseCase` with `displayName` and `dailyGoal`. The system stores both and sets onboarding finished.  
-**Exceptions:** No stored profile — return failure. Skipping the name leaves the display name empty, so the header stays `"Profile"`. Skipping the goal clears it.  
+**Main flow:** UI calls `CompleteOnboardingUseCase` with `displayName`. The system stores the name and sets onboarding finished.  
+**Exceptions:** No stored profile — return failure. Skipping the name leaves the display name empty, so the header stays `"Profile"`.  
 **Postcondition:** `onboardingFinished` is true. The start date is unchanged.
 
 ### UC-20 Finish Guide
@@ -859,7 +857,6 @@ One row in `user_profile`, `profile_id` fixed at 1. Domain type: `DomainModels/u
 | `displayName` | string | May be empty. Header uses `HeaderName()`. |
 | `note` | string | Optional course or term. Default empty. |
 | `startDate` | `Date` | Set on first create from the date provider. Not edited later. |
-| `dailyGoal` | optional int | Stored only when `> 0`. Otherwise null. |
 | `usesAiStudy` | bool | Default false. Does not run AI study. |
 | `guideFinished` | bool | Default false. Set by `FinishGuideUseCase`. |
 | `onboardingFinished` | bool | Default false. Set by `CompleteOnboardingUseCase`. |
@@ -869,15 +866,14 @@ One row in `user_profile`, `profile_id` fixed at 1. Domain type: `DomainModels/u
 1. `CREATE TABLE user_profile` including a temporary `image_path` column.
 2. `ALTER TABLE user_profile DROP COLUMN image_path`.
 3. `ALTER TABLE user_profile ADD COLUMN onboarding_finished`.
+4. `ALTER TABLE user_profile DROP COLUMN daily_goal`, appended after the calendar script.
 
-Do not edit those strings. Do not add a photo column back.
+Do not edit those strings. Do not add a photo column or a daily-goal column back.
 
 **Behavior**
 
 - `HeaderName()` trims spaces and tabs. Empty result returns `"Profile"`.
 - `Initials()` takes the first letter of the first two words of that header name. `"Ada Lovelace"` → `"AL"`. Blank name → `"P"`.
-- `SetDailyGoal` clears the goal for a missing, zero, or negative value.
-- `IsGoalMet(cardsReviewed)` compares that count with the goal. No goal → false.
 - `NextGuideStep(deckCount, selectedDeckCardCount)` follows FR-UP7.
 
 ---
@@ -914,8 +910,7 @@ Same terms as §1.3. Repeated here for the printed/exported document.
 - **AI study:** optional quiz from a deck’s known cards via Gemini; not review and not a general chatbot. Sitting grades live on `IAiStudyCacheService` via `RecordAiStudyGradeUseCase` and do not change intervals.
 - **AiQuestion:** Sentence (question, no cloze) or FillIn (`___` blank); `cardId`, `text`, `back`.
 - **AiPrompt:** `Build(deck)`; one Gemini call for the whole deck. `AiQuestion::Parse` / `ParseMultiple` turn the reply into items.
-- **User profile:** one local learner row. Header name, initials, daily goal, onboarding, and the first-run guide. Not an account.
-- **Daily goal:** optional positive review count for today. Met when `cardsReviewed` reaches it.
+- **User profile:** one local learner row. Header name, initials, onboarding, and the first-run guide. Not an account.
 - **Retention rate:** the fraction of cards the user recalled correctly that day.
 - **SQLite:** lightweight file-based SQL engine for local storage.
 - **Supabase / PostgREST:** stretch cloud backend.
@@ -1012,7 +1007,7 @@ Core path: **Start → profile (create if missing) → onboarding → MainFrame 
 ```
 Start
   → GetUserProfileUseCase (create the row on first read)
-  → CompleteOnboardingUseCase (name, daily goal)
+  → CompleteOnboardingUseCase (name)
   → UI (MainFrame)
        → header: headerName + initials
        → NextGuideStep: CreateDeck / AddCard / StudyDeck / None
@@ -1022,7 +1017,6 @@ Start
        → StudyPanel: review due cards
             → Card.RecordReview + DailyProgress.RecordCard
             → progress bar + heatmap (today / history)
-            → IsGoalMet(cardsReviewed)
        → CalendarPanel: create event → Google Calendar API
        → AIPanel: AiStudyUseCase (once) → IAiStudyCacheService (AiQuestion list)
             → reveal back → RecordAiStudyGradeUseCase (Got it / Missed it)
@@ -1069,7 +1063,7 @@ This is a simplified SM-2 ladder. Ease has a floor near 1.3 on failure and no do
 | FR-AI1–7 | UC-12 | `AiQuestion` (Sentence / FillIn), `AiPrompt::Build`, `AiQuestion::ParseMultiple`, `AiStudyUseCase` (one Gemini call) → `IAiStudyCacheService` |
 | FR-AI8–9 | UC-14 | `RecordAiStudyGradeUseCase` → `IAiStudyCacheService.RecordGrade`; no `ReviewCardUseCase` |
 | FR-S1–S4 | UC-13 | `SaveAppSettingsUseCase`. Theme is preserved. |
-| FR-UP1–UP10, FR-DB4 | UC-17–20 | `UserProfile`, `GetUserProfileUseCase`, `UpdateUserProfileUseCase`, `CompleteOnboardingUseCase`, `FinishGuideUseCase` |
+| FR-UP1–UP4, FR-UP6–UP10, FR-DB4 | UC-17–20 | `UserProfile`, `GetUserProfileUseCase`, `UpdateUserProfileUseCase`, `CompleteOnboardingUseCase`, `FinishGuideUseCase` |
 | FR-DB1 | UC-01–07, UC-15–16 | SQLite `decks`, `cards` |
 | FR-DB2 | UC-07–09 | Shipped `daily_progress` table |
 | NFR-1, FR-R10 | UC-01–09, UC-15–20 | No network in those paths |
@@ -1090,7 +1084,8 @@ Use cases on `main`: `CreateDeckUseCase`, `UpdateDeckUseCase`, `DeleteDeckUseCas
 7. **Theme** — `AppSettings.theme` is persisted. `SaveAppSettingsUseCase` keeps the stored value and does not accept a new theme. A later theme control must write `theme` without clearing the API keys.
 8. **Guide after Study Deck** — `NextGuideStep` stops at `StudyDeck`. Reveal, grade, and Back are not separate domain steps.
 9. **Profile photo** — `image_path` was appended and then dropped. Do not add it back (FR-UP9).
-10. **`usesAiStudy`** — still a column and an `UpdateUserProfileUseCase` field. AI study itself stays `AiStudyUseCase`, not this flag.
+10. **Daily goal** — `daily_goal` was created with the profile table and later dropped. Do not add it back (FR-UP4). Today’s reviewed count stays on daily progress.
+11. **`usesAiStudy`** — still a column and an `UpdateUserProfileUseCase` field. AI study itself stays `AiStudyUseCase`, not this flag.
 
 ---
 

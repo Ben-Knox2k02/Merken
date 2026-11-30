@@ -8,17 +8,6 @@
 
 wxDECLARE_APP(App);
 
-namespace {
-void AddGoal(wxChoice* choice, std::vector<int>& values, int goal) {
-	values.push_back(goal);
-	if (goal <= 0) {
-		choice->Append("No goal");
-		return;
-	}
-	choice->Append(wxString::Format("%d cards", goal));
-}
-}
-
 ProfileDialog::ProfileDialog(wxWindow* parent, const GetUserProfileResponse& profile)
 	: wxDialog(
 		wxGetTopLevelParent(parent),
@@ -41,31 +30,6 @@ ProfileDialog::ProfileDialog(wxWindow* parent, const GetUserProfileResponse& pro
 	fields->Add(new wxStaticText(this, wxID_ANY, "Note:"), 0, wxALIGN_CENTER_VERTICAL);
 	this->noteCtrl = new wxTextCtrl(this, wxID_ANY, wxString(profile.note));
 	fields->Add(this->noteCtrl, 1, wxEXPAND);
-
-	fields->Add(new wxStaticText(this, wxID_ANY, "Daily goal:"), 0, wxALIGN_CENTER_VERTICAL);
-	this->goalChoice = new wxChoice(this, wxID_ANY);
-	AddGoal(this->goalChoice, this->goalValues, 0);
-	AddGoal(this->goalChoice, this->goalValues, 10);
-	AddGoal(this->goalChoice, this->goalValues, 20);
-	AddGoal(this->goalChoice, this->goalValues, 30);
-	int selected = 0;
-	if (profile.dailyGoal.has_value()) {
-		const int goal = *profile.dailyGoal;
-		bool found = false;
-		for (size_t i = 0; i < this->goalValues.size(); ++i) {
-			if (this->goalValues[i] == goal) {
-				selected = static_cast<int>(i);
-				found = true;
-				break;
-			}
-		}
-		if (!found && goal > 0) {
-			AddGoal(this->goalChoice, this->goalValues, goal);
-			selected = static_cast<int>(this->goalValues.size() - 1);
-		}
-	}
-	this->goalChoice->SetSelection(selected);
-	fields->Add(this->goalChoice, 1, wxEXPAND);
 
 	fields->Add(new wxStaticText(this, wxID_ANY, "Theme:"), 0, wxALIGN_CENTER_VERTICAL);
 	this->themeChoice = new wxChoice(this, wxID_ANY);
@@ -102,23 +66,10 @@ ProfileDialog::ProfileDialog(wxWindow* parent, const GetUserProfileResponse& pro
 	okButton->Bind(wxEVT_BUTTON, &ProfileDialog::OnSave, this);
 }
 
-std::optional<int> ProfileDialog::SelectedGoal() const {
-	const int index = this->goalChoice->GetSelection();
-	if (index < 0 || static_cast<size_t>(index) >= this->goalValues.size()) {
-		return std::nullopt;
-	}
-	const int goal = this->goalValues[static_cast<size_t>(index)];
-	if (goal <= 0) {
-		return std::nullopt;
-	}
-	return goal;
-}
-
 void ProfileDialog::OnSave(wxCommandEvent&) {
 	UpdateUserProfileRequest request;
 	request.displayName = this->nameCtrl->GetValue().ToStdString();
 	request.note = this->noteCtrl->GetValue().ToStdString();
-	request.dailyGoal = this->SelectedGoal();
 	request.usesAiStudy = this->keptUsesAiStudy;
 
 	auto useCase = wxGetApp().GetInjector().create<UpdateUserProfileUseCase>();

@@ -74,32 +74,9 @@ OnboardingDialog::OnboardingDialog(wxWindow* parent)
 	name->AddStretchSpacer(1);
 	this->namePanel->SetSizer(name);
 
-	this->goalPanel = MakePage(this);
-	wxStaticText* goalTitle = MakeTitle(this->goalPanel, "How many cards do you want to review each day?", 3);
-	wxButton* goal10 = new wxButton(this->goalPanel, 10, "10 cards");
-	wxButton* goal20 = new wxButton(this->goalPanel, 20, "20 cards");
-	wxButton* goal30 = new wxButton(this->goalPanel, 30, "30 cards");
-	wxButton* goalSkip = new wxButton(this->goalPanel, wxID_ANY, "Skip");
-	ApplyButtonPadding(goal10);
-	ApplyButtonPadding(goal20);
-	ApplyButtonPadding(goal30);
-	ApplyButtonPadding(goalSkip);
-	wxBoxSizer* goalChoices = new wxBoxSizer(wxHORIZONTAL);
-	goalChoices->Add(goal10, 0, wxRIGHT, gapSm);
-	goalChoices->Add(goal20, 0, wxRIGHT, gapSm);
-	goalChoices->Add(goal30, 0);
-	wxBoxSizer* goal = new wxBoxSizer(wxVERTICAL);
-	goal->AddStretchSpacer(1);
-	goal->Add(goalTitle, 0, wxALIGN_CENTER_HORIZONTAL);
-	goal->Add(goalChoices, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, this->FromDIP(20));
-	goal->Add(goalSkip, 0, wxALIGN_CENTER_HORIZONTAL | wxTOP, gapLg);
-	goal->AddStretchSpacer(1);
-	this->goalPanel->SetSizer(goal);
-
 	wxBoxSizer* root = new wxBoxSizer(wxVERTICAL);
 	root->Add(this->welcomePanel, 1, wxEXPAND | wxALL, gapXl);
 	root->Add(this->namePanel, 1, wxEXPAND | wxALL, gapXl);
-	root->Add(this->goalPanel, 1, wxEXPAND | wxALL, gapXl);
 	this->SetSizer(root);
 	this->SetMinSize(this->FromDIP(wxSize(520, 360)));
 	Theme::Get().StyleDialog(this);
@@ -108,39 +85,28 @@ OnboardingDialog::OnboardingDialog(wxWindow* parent)
 	continueButton->Bind(wxEVT_BUTTON, &OnboardingDialog::OnWelcomeContinue, this);
 	nameContinue->Bind(wxEVT_BUTTON, &OnboardingDialog::OnNameContinue, this);
 	nameSkip->Bind(wxEVT_BUTTON, &OnboardingDialog::OnNameSkip, this);
-	goal10->Bind(wxEVT_BUTTON, &OnboardingDialog::OnGoalChosen, this);
-	goal20->Bind(wxEVT_BUTTON, &OnboardingDialog::OnGoalChosen, this);
-	goal30->Bind(wxEVT_BUTTON, &OnboardingDialog::OnGoalChosen, this);
-	goalSkip->Bind(wxEVT_BUTTON, &OnboardingDialog::OnGoalSkip, this);
 	this->Bind(wxEVT_CLOSE_WINDOW, &OnboardingDialog::OnClose, this);
 	this->Bind(wxEVT_SHOW, [this](wxShowEvent& event) {
 		event.Skip();
 		if (!event.IsShown()) {
 			return;
 		}
-		const Step step = this->goalPanel->IsShown()
-			? Step::Goal
-			: (this->namePanel->IsShown() ? Step::Name : Step::Welcome);
-		this->ApplyChrome(step);
+		this->ApplyChrome();
 	});
 }
 
 void OnboardingDialog::ShowStep(Step step) {
 	this->welcomePanel->Show(step == Step::Welcome);
 	this->namePanel->Show(step == Step::Name);
-	this->goalPanel->Show(step == Step::Goal);
-	const bool roomy = step == Step::Welcome || step == Step::Name;
-	const wxSize size = roomy ? wxSize(800, 600) : wxSize(560, 400);
-	this->ApplyChrome(step);
-	this->SetSize(this->FromDIP(size));
+	this->ApplyChrome();
+	this->SetSize(this->FromDIP(wxSize(800, 600)));
 	this->Layout();
 	this->Centre();
-	this->ApplyChrome(step);
+	this->ApplyChrome();
 }
 
-void OnboardingDialog::ApplyChrome(Step step) {
-	const bool titled = step == Step::Goal;
-	this->SetTitle(titled ? "Merken" : wxString());
+void OnboardingDialog::ApplyChrome() {
+	this->SetTitle(wxString());
 	this->SetBackgroundColour(Theme::Get().color.window);
 }
 
@@ -149,7 +115,7 @@ void OnboardingDialog::Finish() {
 		return;
 	}
 	auto useCase = wxGetApp().GetInjector().create<CompleteOnboardingUseCase>();
-	if (!useCase.Execute(CompleteOnboardingRequest{this->displayName, this->dailyGoal})) {
+	if (!useCase.Execute(CompleteOnboardingRequest{this->displayName})) {
 		ShowCenteredMessage(this, "Could not save your profile.", "Merken", wxOK | wxICON_ERROR);
 		return;
 	}
@@ -163,29 +129,18 @@ void OnboardingDialog::OnWelcomeContinue(wxCommandEvent&) {
 
 void OnboardingDialog::OnNameContinue(wxCommandEvent&) {
 	this->displayName = this->nameCtrl->GetValue().ToStdString();
-	this->ShowStep(Step::Goal);
+	this->Finish();
 }
 
 void OnboardingDialog::OnNameSkip(wxCommandEvent&) {
 	this->displayName.clear();
-	this->dailyGoal = std::nullopt;
-	this->Finish();
-}
-
-void OnboardingDialog::OnGoalChosen(wxCommandEvent& event) {
-	this->dailyGoal = event.GetId();
-	this->Finish();
-}
-
-void OnboardingDialog::OnGoalSkip(wxCommandEvent&) {
-	this->dailyGoal = std::nullopt;
 	this->Finish();
 }
 
 void OnboardingDialog::OnClose(wxCloseEvent& event) {
 	if (!this->finished) {
 		auto useCase = wxGetApp().GetInjector().create<CompleteOnboardingUseCase>();
-		if (!useCase.Execute(CompleteOnboardingRequest{this->displayName, this->dailyGoal})) {
+		if (!useCase.Execute(CompleteOnboardingRequest{this->displayName})) {
 			ShowCenteredMessage(this, "Could not save your profile.", "Merken", wxOK | wxICON_ERROR);
 			event.Veto();
 			return;

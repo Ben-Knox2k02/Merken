@@ -9,7 +9,6 @@ GetUserProfileResponse MapProfile(const UserProfile& profile) {
 		profile.Initials(),
 		profile.GetNote(),
 		profile.GetStartDate().ToIso(),
-		profile.GetDailyGoal(),
 		profile.UsesAiStudy(),
 		profile.IsGuideFinished(),
 		profile.IsOnboardingFinished()

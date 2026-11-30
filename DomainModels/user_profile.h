@@ -20,14 +20,12 @@ class UserProfile {
 			const Date& startDate,
 			const std::string& displayName = "",
 			const std::string& note = "",
-			std::optional<int> dailyGoal = std::nullopt,
 			bool usesAiStudy = false,
 			bool guideFinished = false,
 			bool onboardingFinished = false
 		) : startDate(startDate),
 			displayName(displayName),
 			note(note),
-			dailyGoal(dailyGoal),
 			usesAiStudy(usesAiStudy),
 			guideFinished(guideFinished),
 			onboardingFinished(onboardingFinished) {}
@@ -35,12 +33,9 @@ class UserProfile {
 		const Date& GetStartDate() const { return this->startDate; }
 		const std::string& GetDisplayName() const { return this->displayName; }
 		const std::string& GetNote() const { return this->note; }
-		std::optional<int> GetDailyGoal() const { return this->dailyGoal; }
 		bool UsesAiStudy() const { return this->usesAiStudy; }
 		bool IsGuideFinished() const { return this->guideFinished; }
 		bool IsOnboardingFinished() const { return this->onboardingFinished; }
-
-		bool HasDailyGoal() const { return this->dailyGoal.has_value() && *this->dailyGoal > 0; }
 
 		std::string HeaderName() const {
 			const std::string trimmed = UserProfile::Trim(this->displayName);
@@ -74,13 +69,6 @@ class UserProfile {
 			return letters;
 		}
 
-		bool IsGoalMet(int cardsReviewed) const {
-			if (!this->HasDailyGoal()) {
-				return false;
-			}
-			return cardsReviewed >= *this->dailyGoal;
-		}
-
 		GuideStep NextGuideStep(int deckCount, std::optional<int> selectedDeckCardCount) const {
 			if (this->guideFinished) {
 				return GuideStep::None;
@@ -102,14 +90,6 @@ class UserProfile {
 		void SetUsesAiStudy(bool enabled) { this->usesAiStudy = enabled; }
 		void MarkGuideFinished() { this->guideFinished = true; }
 		void MarkOnboardingFinished() { this->onboardingFinished = true; }
-
-		void SetDailyGoal(std::optional<int> goal) {
-			if (!goal.has_value() || *goal <= 0) {
-				this->dailyGoal = std::nullopt;
-				return;
-			}
-			this->dailyGoal = goal;
-		}
 
 	private:
 		static std::string Trim(const std::string& value) {
@@ -134,7 +114,6 @@ class UserProfile {
 		Date startDate;
 		std::string displayName;
 		std::string note;
-		std::optional<int> dailyGoal;
 		bool usesAiStudy;
 		bool guideFinished;
 		bool onboardingFinished;
