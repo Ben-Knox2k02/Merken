@@ -1,6 +1,7 @@
 #include "dialog.h"
 #include "centered_message.h"
 #include "theme.h"
+#include "../../DomainModels/calendar_event.h"
 #include <cstdio>
 #include <optional>
 
@@ -328,6 +329,10 @@ void EventDialog::RefreshDays() {
 void EventDialog::OnOk(wxCommandEvent&) {
 	if (this->titleCtrl->GetValue().Trim().Trim(false).IsEmpty()) {
 		ShowCenteredMessage(this, "Enter a title.", "Event", wxOK | wxICON_WARNING);
+		return;
+	}
+	if (!CalendarEvent::IsValidTimeRange(this->GetStartTime(), this->GetEndTime())) {
+		ShowCenteredMessage(this, "The end time must be later than the start time.", "Event", wxOK | wxICON_WARNING);
 		return;
 	}
 	this->EndModal(wxID_OK);

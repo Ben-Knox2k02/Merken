@@ -109,6 +109,42 @@ TEST_CASE("CreateEventUseCase uses the default reminder when none is set") {
 	CHECK(events.GetEvent(1)->GetReminderMinutes() == 60);
 }
 
+TEST_CASE("CreateEventUseCase rejects an end time before the start") {
+	FakeEventRepository events;
+	FakeCalendarApiService calendarApi;
+	FakeCalendarAuthService auth;
+	auth.token = "token";
+	CreateEventUseCase useCase(events, calendarApi, auth);
+
+	CreateEventRequest request = SampleRequest();
+	request.startTime = "09:00";
+	request.endTime = "07:00";
+	const CreateEventResponse response = useCase.Execute(request);
+
+	CHECK(response.calendarEventId == 0);
+	CHECK(response.googleEventId.empty());
+	CHECK(calendarApi.createdEvents.empty());
+	CHECK(events.GetEvents().empty());
+}
+
+TEST_CASE("CreateEventUseCase rejects an end time equal to the start") {
+	FakeEventRepository events;
+	FakeCalendarApiService calendarApi;
+	FakeCalendarAuthService auth;
+	auth.token = "token";
+	CreateEventUseCase useCase(events, calendarApi, auth);
+
+	CreateEventRequest request = SampleRequest();
+	request.startTime = "09:00";
+	request.endTime = "09:00";
+	const CreateEventResponse response = useCase.Execute(request);
+
+	CHECK(response.calendarEventId == 0);
+	CHECK(response.googleEventId.empty());
+	CHECK(calendarApi.createdEvents.empty());
+	CHECK(events.GetEvents().empty());
+}
+
 TEST_CASE("CreateEventUseCase does not call Google when the local save fails") {
 	FakeEventRepository events;
 	events.addSucceeds = false;

@@ -3,6 +3,10 @@
 #include <optional>
 
 bool UpdateEventUseCase::Execute(const UpdateEventRequest& request) {
+	if (!CalendarEvent::IsValidTimeRange(request.startTime, request.endTime)) {
+		return false;
+	}
+
 	std::optional<CalendarEvent> existing = this->eventRepository.GetEvent(request.calendarEventId);
 	if (!existing.has_value()) {
 		return false;

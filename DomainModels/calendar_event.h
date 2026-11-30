@@ -2,6 +2,7 @@
 #define CALENDAR_EVENT_H
 
 #include "date.h"
+#include <cstdio>
 #include <string>
 
 class CalendarEvent {
@@ -77,7 +78,31 @@ class CalendarEvent {
 			this->googleEventId = eventId;
 		}
 
+		static bool IsValidTimeRange(const std::string& startTime, const std::string& endTime) {
+			int startMinutes = 0;
+			int endMinutes = 0;
+			if (!CalendarEvent::ParseClockMinutes(startTime, startMinutes)
+				|| !CalendarEvent::ParseClockMinutes(endTime, endMinutes)) {
+				return false;
+			}
+			return endMinutes > startMinutes;
+		}
+
 	private:
+		static bool ParseClockMinutes(const std::string& clock, int& minutes) {
+			int hour = 0;
+			int minute = 0;
+			char extra = 0;
+			if (std::sscanf(clock.c_str(), "%d:%d%c", &hour, &minute, &extra) != 2) {
+				return false;
+			}
+			if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+				return false;
+			}
+			minutes = hour * 60 + minute;
+			return true;
+		}
+
 		int calendarEventId;
 		std::string title;
 		Date date;

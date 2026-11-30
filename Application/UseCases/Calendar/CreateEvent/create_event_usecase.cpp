@@ -3,6 +3,20 @@
 #include <optional>
 
 CreateEventResponse CreateEventUseCase::Execute(const CreateEventRequest& request) {
+	if (!CalendarEvent::IsValidTimeRange(request.startTime, request.endTime)) {
+		return CreateEventResponse{
+			.calendarEventId = 0,
+			.title = request.title,
+			.date = request.date,
+			.description = request.description,
+			.startTime = request.startTime,
+			.endTime = request.endTime,
+			.location = request.location,
+			.reminderMinutes = request.reminderMinutes,
+			.googleEventId = ""
+		};
+	}
+
 	CalendarEvent event(
 		0,
 		request.title,

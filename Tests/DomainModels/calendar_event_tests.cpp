@@ -28,6 +28,15 @@ TEST_CASE("CalendarEvent stores a date and location") {
 	CHECK(event.GetLocation() == "Home");
 }
 
+TEST_CASE("CalendarEvent::IsValidTimeRange requires the end to be later the same day") {
+	CHECK(CalendarEvent::IsValidTimeRange("09:00", "10:00"));
+	CHECK(CalendarEvent::IsValidTimeRange("09:00", "09:30"));
+	CHECK_FALSE(CalendarEvent::IsValidTimeRange("09:00", "07:00"));
+	CHECK_FALSE(CalendarEvent::IsValidTimeRange("09:00", "09:00"));
+	CHECK_FALSE(CalendarEvent::IsValidTimeRange("21:00", "07:00"));
+	CHECK_FALSE(CalendarEvent::IsValidTimeRange("", "10:00"));
+}
+
 TEST_CASE("CalendarEvent fields can be updated") {
 	CalendarEvent event(1, "Study Spanish", "2026-09-12T18:00:00", "2026-09-12T19:00:00");
 	event.UpdateTitle("Vocab quiz");

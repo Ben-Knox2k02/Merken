@@ -92,6 +92,63 @@ TEST_CASE("UpdateEventUseCase uses the default reminder when none is set") {
 	CHECK(events.GetEvent(eventId)->GetReminderMinutes() == 60);
 }
 
+TEST_CASE("UpdateEventUseCase rejects an end time before the start") {
+	FakeEventRepository events;
+	const int eventId = events.Seed(
+		Date::Parse("2026-09-12").value(),
+		"Study Spanish",
+		"09:00",
+		"10:00",
+		"Library",
+		"Review vocab",
+		15,
+		"gcal-7"
+	);
+	FakeCalendarApiService calendarApi;
+	FakeCalendarAuthService auth;
+	auth.token = "token";
+	UpdateEventUseCase useCase(events, calendarApi, auth);
+
+	UpdateEventRequest request = SampleUpdate(eventId);
+	request.startTime = "09:00";
+	request.endTime = "07:00";
+
+	CHECK_FALSE(useCase.Execute(request));
+	CHECK(calendarApi.updatedEvents.empty());
+	REQUIRE(events.GetEvent(eventId).has_value());
+	CHECK(events.GetEvent(eventId)->GetStartTime() == "09:00");
+	CHECK(events.GetEvent(eventId)->GetEndTime() == "10:00");
+	CHECK(events.GetEvent(eventId)->GetTitle() == "Study Spanish");
+}
+
+TEST_CASE("UpdateEventUseCase rejects an end time equal to the start") {
+	FakeEventRepository events;
+	const int eventId = events.Seed(
+		Date::Parse("2026-09-12").value(),
+		"Study Spanish",
+		"09:00",
+		"10:00",
+		"",
+		"",
+		60,
+		"gcal-7"
+	);
+	FakeCalendarApiService calendarApi;
+	FakeCalendarAuthService auth;
+	auth.token = "token";
+	UpdateEventUseCase useCase(events, calendarApi, auth);
+
+	UpdateEventRequest request = SampleUpdate(eventId);
+	request.startTime = "18:00";
+	request.endTime = "18:00";
+
+	CHECK_FALSE(useCase.Execute(request));
+	CHECK(calendarApi.updatedEvents.empty());
+	REQUIRE(events.GetEvent(eventId).has_value());
+	CHECK(events.GetEvent(eventId)->GetStartTime() == "09:00");
+	CHECK(events.GetEvent(eventId)->GetEndTime() == "10:00");
+}
+
 TEST_CASE("UpdateEventUseCase returns false when the event is missing") {
 	FakeEventRepository events;
 	FakeCalendarApiService calendarApi;
