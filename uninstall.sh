@@ -42,6 +42,7 @@ rm_if_exists merken.db-shm
 rm_if_exists app_settings.json
 rm_if_exists settings.bin
 rm_if_exists settings.json
+rm_if_exists google_client.json
 
 rm_if_exists "$HOME/.Merken"
 rm_if_exists "${XDG_CONFIG_HOME:-$HOME/.config}/Merken"

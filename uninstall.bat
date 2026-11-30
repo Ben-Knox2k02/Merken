@@ -15,6 +15,7 @@ for %%F in (
     app_settings.json
     settings.bin
     settings.json
+    google_client.json
 ) do (
     if exist "%%F" (
         echo   %%F
