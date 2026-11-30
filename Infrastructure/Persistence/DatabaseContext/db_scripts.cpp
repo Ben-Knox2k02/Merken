@@ -100,5 +100,8 @@ std::vector<std::string> DbScripts::GetScripts() const {
 		R"(
 			ALTER TABLE user_profile DROP COLUMN daily_goal;
 		)",
+		R"(
+			DROP TABLE IF EXISTS review_events;
+		)",
 	};
 }

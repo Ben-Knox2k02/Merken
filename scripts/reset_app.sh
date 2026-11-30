@@ -1,5 +1,5 @@
 #!/bin/sh
-# Clear decks, cards, daily progress, and the profile.
+# Clear decks, cards, daily progress, calendar events, and the profile.
 # schema_migrations stays so shipped migrations are not applied again.
 set -eu
 
@@ -21,12 +21,13 @@ BEGIN IMMEDIATE;
 DELETE FROM cards;
 DELETE FROM decks;
 DELETE FROM daily_progress;
+DELETE FROM calendar_events;
 DELETE FROM user_profile;
 COMMIT;
 SQL
 
 if [ "$(sqlite3 "$db" "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence';")" -eq 1 ]; then
-	sqlite3 "$db" "DELETE FROM sqlite_sequence WHERE name IN ('cards', 'decks');"
+	sqlite3 "$db" "DELETE FROM sqlite_sequence WHERE name IN ('cards', 'decks', 'calendar_events');"
 fi
 
 sqlite3 "$db" <<'SQL'
@@ -34,5 +35,6 @@ SELECT 'Reset complete: ' ||
 	(SELECT COUNT(*) FROM cards) || ' cards, ' ||
 	(SELECT COUNT(*) FROM decks) || ' decks, ' ||
 	(SELECT COUNT(*) FROM daily_progress) || ' progress rows, ' ||
+	(SELECT COUNT(*) FROM calendar_events) || ' events, ' ||
 	(SELECT COUNT(*) FROM user_profile) || ' profiles.';
 SQL
