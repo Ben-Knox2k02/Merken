@@ -4,6 +4,7 @@
 #include <string>
 #include <wx/filename.h>
 #include <wx/stdpaths.h>
+#include <wx/utils.h>
 
 // wxWidgets defines `_` for translations; Boost.DI uses `_` as a type.
 #ifdef _
@@ -56,8 +57,11 @@ inline constexpr const char* kDatabaseFileName = "merken.db";
 
 // wires service interfaces to their Infrastructure implementations as app-lifetime singletons
 inline auto MakeInjector() {
-	wxFileName exePath(wxStandardPaths::Get().GetExecutablePath());
-	const wxString clientConfigPath = exePath.GetPath() + wxFILE_SEP_PATH + "google_client.json";
+	const wxString executablePath = wxStandardPaths::Get().GetExecutablePath();
+	const std::string clientConfigPath = FindGoogleClientConfigPath(
+		executablePath.ToStdString(),
+		wxGetCwd().ToStdString()
+	);
 
 	return di::make_injector(
 		di::bind<DatabaseContext>().in(di::singleton).to<DatabaseContext>(std::string{kDatabaseFileName}),
@@ -73,7 +77,7 @@ inline auto MakeInjector() {
 		di::bind<IDateProviderService>().to<DateProviderService>().in(di::singleton),
 		di::bind<IAiStudyCacheService>().to<InMemoryAiStudyCacheService>().in(di::singleton),
 		// A named local would be stored by reference and would die when MakeInjector returns.
-		di::bind<GoogleClientConfig>().to(LoadGoogleClientConfig(clientConfigPath.ToStdString())),
+		di::bind<GoogleClientConfig>().to(LoadGoogleClientConfig(clientConfigPath)),
 		di::bind<IBrowserLauncher>().to<WindowsBrowserLauncher>().in(di::singleton),
 		di::bind<ILoopbackReceiver>().to<WinsockLoopbackReceiver>().in(di::singleton),
 		di::bind<IClockService>().to<SystemClockService>().in(di::singleton),
