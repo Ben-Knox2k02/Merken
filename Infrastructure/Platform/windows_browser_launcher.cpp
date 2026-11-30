@@ -2,8 +2,31 @@
 
 #ifndef _WIN32
 
-bool WindowsBrowserLauncher::Open(const std::string&) {
-	return false;
+#include <spawn.h>
+#include <sys/wait.h>
+
+extern char** environ;
+
+bool WindowsBrowserLauncher::Open(const std::string& url) {
+	if (url.rfind("https://", 0) != 0) {
+		return false;
+	}
+#if defined(__APPLE__)
+	const char* program = "/usr/bin/open";
+#else
+	const char* program = "/usr/bin/xdg-open";
+#endif
+	pid_t pid = 0;
+	char* args[] = {
+		const_cast<char*>(program),
+		const_cast<char*>(url.c_str()),
+		nullptr
+	};
+	if (posix_spawn(&pid, program, nullptr, nullptr, args, environ) != 0) {
+		return false;
+	}
+	waitpid(pid, nullptr, 0);
+	return true;
 }
 
 #else

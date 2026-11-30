@@ -60,8 +60,6 @@ SettingsDialog::SettingsDialog(wxWindow* parent)
 	googleRow->Add(this->googleButton, 0, wxALIGN_CENTER_VERTICAL);
 	googleRow->Add(this->statusLabel, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 12);
 
-	wxStaticText* note = new wxStaticText(this, wxID_ANY, "google_client.json must sit next to Merken.exe.");
-
 	this->okButton = new wxButton(this, wxID_ANY, "OK");
 	this->cancelButton = new wxButton(this, wxID_CANCEL, "Cancel");
 	ApplyButtonPadding(this->okButton);
@@ -76,7 +74,6 @@ SettingsDialog::SettingsDialog(wxWindow* parent)
 	this->rootSizer = new wxBoxSizer(wxVERTICAL);
 	this->rootSizer->Add(fields, 0, wxEXPAND | wxALL, 16);
 	this->rootSizer->Add(googleRow, 0, wxLEFT | wxRIGHT | wxBOTTOM, 16);
-	this->rootSizer->Add(note, 0, wxLEFT | wxRIGHT | wxBOTTOM, 16);
 	this->rootSizer->Add(buttons, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 16);
 
 	this->SetSizer(this->rootSizer);
@@ -237,7 +234,7 @@ void SettingsDialog::OnAuthFinished(bool failed, bool fromSignOut) {
 	if (failed && !signedIn) {
 		ShowCenteredMessage(
 			this,
-			"Google sign-in failed. Put google_client.json next to Merken.exe.",
+			"Google sign-in failed.",
 			"Settings",
 			wxOK | wxICON_ERROR
 		);

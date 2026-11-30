@@ -43,6 +43,14 @@ echo Infrastructure\GoogleAuth\google_auth_service.cpp
 g++ -std=c++17 -c Infrastructure\GoogleAuth\google_auth_service.cpp -I ThirdParty\doctest -o obj\google_auth_service.o
 if errorlevel 1 exit /b 1
 
+echo Infrastructure\Platform\winsock_loopback_receiver.cpp
+g++ -std=c++17 -c Infrastructure\Platform\winsock_loopback_receiver.cpp -I ThirdParty\doctest -o obj\winsock_loopback_receiver.o
+if errorlevel 1 exit /b 1
+
+echo Infrastructure\Platform\windows_browser_launcher.cpp
+g++ -std=c++17 -c Infrastructure\Platform\windows_browser_launcher.cpp -I ThirdParty\doctest -o obj\windows_browser_launcher.o
+if errorlevel 1 exit /b 1
+
 echo Infrastructure\GeminiApi\gemini_api_service.cpp
 g++ -std=c++17 -c Infrastructure\GeminiApi\gemini_api_service.cpp -I ThirdParty\doctest -o obj\gemini_api_service.o
 if errorlevel 1 exit /b 1
@@ -52,7 +60,7 @@ g++ -std=c++17 -c Infrastructure\GrokApi\grok_api_service.cpp -I ThirdParty\doct
 if errorlevel 1 exit /b 1
 
 echo Linking...
-g++ obj\main.o obj\google_calendar_service.o obj\google_pkce.o obj\google_client_config.o obj\google_auth_service.o obj\gemini_api_service.o obj\grok_api_service.o obj\*_tests.o obj\*_usecase.o -o %OUT%
+g++ obj\main.o obj\google_calendar_service.o obj\google_pkce.o obj\google_client_config.o obj\google_auth_service.o obj\winsock_loopback_receiver.o obj\windows_browser_launcher.o obj\gemini_api_service.o obj\grok_api_service.o obj\*_tests.o obj\*_usecase.o -lws2_32 -o %OUT%
 if errorlevel 1 exit /b 1
 
 echo Running %OUT%
